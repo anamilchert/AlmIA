@@ -43,7 +43,7 @@ jobs:
       - run: npm run test:coverage
       - run: npm run build
         env:
-          VITE_API_URL: https://almia-production-e21b36f4.up.railway.app
+          VITE_API_URL: https://almia.almia.pro
       - uses: actions/upload-artifact@v4
         with:
           name: client-coverage
