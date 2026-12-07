@@ -3,6 +3,7 @@ const Paciente = require('../models/Paciente');
 const { enviarMensagemWhatsapp } = require('../services/whatsappService');
 const { avaliarHandoff, registrarAssunto, responderIA } = require('../services/handoffService');
 const detectaIntencaoAgendamento = require('../utils/detectaIntencaoAgendamento');
+const interpretarData = require('../utils/interpretarData');
 const { buscarPacientePorTelefone, buscarPacientePorNome } = require('./pacienteController');
 
 const STATUS_VALIDOS = ['ia', 'humano', 'concluida'];
@@ -12,19 +13,6 @@ const SAUDACAO = 'Olá! Como posso ajudar você hoje?';
 const PEDIR_NOME = 'Claro! Preciso do seu nome completo.';
 const PEDIR_NASCIMENTO = 'Poderia informar sua data de nascimento?';
 const DATA_INVALIDA = 'Não consegui entender a data. Pode informar no formato dd/mm/aaaa?';
-
-function interpretarData(texto) {
-  const m = texto.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (!m) return null;
-  const dia = Number(m[1]);
-  const mes = Number(m[2]);
-  const ano = Number(m[3]);
-  const data = new Date(Date.UTC(ano, mes - 1, dia));
-  const valida =
-    data.getUTCFullYear() === ano && data.getUTCMonth() === mes - 1 && data.getUTCDate() === dia;
-  if (!valida || data > new Date()) return null;
-  return data;
-}
 
 function botDiz(conversa, texto) {
   conversa.mensagens.push({ remetente: 'bot', texto });

@@ -1,11 +1,17 @@
 const Conversa = require('../models/Conversa');
 const { enviarMensagemWhatsapp } = require('../services/whatsappService');
 const { avaliarHandoff, registrarAssunto, responderIA } = require('../services/handoffService');
-const { buscarPacientePorTelefone } = require('./pacienteController');
+const Paciente = require('../models/Paciente');
+const { buscarPacientePorTelefone, buscarPacientePorNome } = require('./pacienteController');
 const { numeroBloqueado } = require('../utils/numerosBloqueados');
+const detectaIntencaoAgendamento = require('../utils/detectaIntencaoAgendamento');
+const interpretarData = require('../utils/interpretarData');
 
 const HANDOFF_NA_PRIMEIRA_FALA = false;
 const SAUDACAO = 'Olá! Como posso ajudar você hoje?';
+const PEDIR_NOME = 'Claro! Preciso do seu nome completo.';
+const PEDIR_NASCIMENTO = 'Poderia informar sua data de nascimento?';
+const DATA_INVALIDA = 'Não consegui entender a data. Pode informar no formato dd/mm/aaaa?';
 
 function verificarWebhook(req, res) {
   const mode = req.query['hub.mode'];
@@ -18,6 +24,52 @@ function verificarWebhook(req, res) {
   res.sendStatus(403);
 }
 
+// Devolve o texto a enviar ao paciente durante o cadastro,
+// ou null quando a conversa deve seguir para a IA.
+async function conduzirCadastro(conversa, texto, ownerId) {
+  if (conversa.estado === 'coletando_nome') {
+    conversa.nome = texto;
+    const existente = await buscarPacientePorNome(texto, ownerId);
+    if (existente) {
+      conversa.pacienteId = existente._id;
+      conversa.estado = 'livre';
+      conversa.mensagemPendente = null;
+      return null;
+    }
+    conversa.estado = 'coletando_nascimento';
+    return PEDIR_NASCIMENTO;
+  }
+
+  if (conversa.estado === 'coletando_nascimento') {
+    const dataNascimento = interpretarData(texto);
+    if (!dataNascimento) return DATA_INVALIDA;
+
+    let paciente = await buscarPacientePorNome(conversa.nome, ownerId);
+    if (!paciente) {
+      paciente = await Paciente.create({
+        ownerId,
+        nome: conversa.nome,
+        telefone: conversa.telefone,
+        dataNascimento,
+        consultas: [],
+        conversasResumo: []
+      });
+    }
+    conversa.pacienteId = paciente._id;
+    conversa.estado = 'livre';
+    conversa.mensagemPendente = null;
+    return null;
+  }
+
+  if (!conversa.pacienteId && detectaIntencaoAgendamento(texto)) {
+    conversa.estado = 'coletando_nome';
+    conversa.mensagemPendente = texto;
+    return PEDIR_NOME;
+  }
+
+  return null;
+}
+
 async function receberMensagem(req, res) {
   try {
     const entry = req.body.entry?.[0];
@@ -28,7 +80,7 @@ async function receberMensagem(req, res) {
       return res.sendStatus(200);
     }
 
-        const ownerId = process.env.WHATSAPP_OWNER_ID;
+    const ownerId = process.env.WHATSAPP_OWNER_ID;
     if (!ownerId) {
       console.error('[WhatsApp] WHATSAPP_OWNER_ID não configurado; mensagem ignorada');
       return res.sendStatus(200);
@@ -36,7 +88,7 @@ async function receberMensagem(req, res) {
 
     const numeroPaciente = mensagemRecebida.from;
 
-        if (numeroBloqueado(numeroPaciente)) {
+    if (numeroBloqueado(numeroPaciente)) {
       console.log('[WhatsApp] Mensagem de número bloqueado ignorada');
       return res.sendStatus(200);
     }
@@ -63,7 +115,7 @@ async function receberMensagem(req, res) {
     });
 
     if (!conversa) {
-      const pacienteExistente = await buscarPacientePorTelefone(numeroPaciente);
+      const pacienteExistente = await buscarPacientePorTelefone(numeroPaciente, ownerId);
       conversa = await Conversa.create({
         ownerId: ownerId,
         nome: pacienteExistente ? pacienteExistente.nome : nomeContato,
@@ -83,7 +135,10 @@ async function receberMensagem(req, res) {
         const encaminhou = avaliarAgora && (await avaliarHandoff(conversa));
 
         if (!encaminhou) {
-          let resposta = await responderIA(conversa, { handoffEmFalha: avaliarAgora });
+          let resposta = await conduzirCadastro(conversa, textoRecebido, ownerId);
+          if (!resposta) {
+            resposta = await responderIA(conversa, { handoffEmFalha: avaliarAgora });
+          }
           if (!resposta && conversa.status === 'ia') resposta = SAUDACAO;
 
           if (resposta) {
