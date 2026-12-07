@@ -25,7 +25,7 @@ export async function criarConversa(dados) {
 }
 
 export async function enviarMensagem(id, texto) {
-  const res = await authFetch(`${API_URL}/${id}/mensagens`, {
+  const res = await authFetch(`${API_URL}/${id}/atendente`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ texto })
