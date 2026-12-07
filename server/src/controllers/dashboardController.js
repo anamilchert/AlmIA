@@ -67,8 +67,8 @@ async function obterMetricas(req, res) {
       agendamentosIA,
       handoffsRecentes
     ] = await Promise.all([
-      contarPeriodo(inicio, fimHoje),
-      contarPeriodo(inicioOntem, inicio),
+      contarPeriodo(req.ownerId, inicio, fimHoje),
+      contarPeriodo(req.ownerId, inicioOntem, inicio),
       Conversa.find({ ownerId: req.ownerId, ultimaMensagemEm: { $gte: inicio } }).select('mensagens'),
       Conversa.aggregate([
         { $match: { ownerId: req.ownerId, createdAt: { $gte: inicio } } },
