@@ -1,0 +1,150 @@
+/* Elementos do menu mobile: ocultos no desktop */
+.layout-topbar,
+.layout-overlay { display: none; }
+
+@media (max-width: 768px) {
+  /* ---------- Menu: sempre fechado, barra fixa no topo ---------- */
+  .layout { display: block; height: 100dvh; }
+  .layout-topbar {
+    display: flex; align-items: center; gap: 12px;
+    position: fixed; top: 0; left: 0; right: 0; height: 56px;
+    padding: 0 12px; background: #fff;
+    border-bottom: 1px solid var(--gray-100); z-index: 30;
+  }
+  .layout-menu-btn {
+    display: flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; border: none; background: none;
+    border-radius: var(--radius-sm); color: var(--gray-600); cursor: pointer;
+  }
+  .layout-menu-btn:hover { background: var(--gray-50); }
+  .layout-topbar-logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; color: var(--gray-900); }
+  .layout-topbar-mark {
+    width: 30px; height: 30px; border-radius: 9px; color: #fff; font-size: 14px;
+    background: linear-gradient(135deg, var(--blue-400), var(--blue-700));
+    display: flex; align-items: center; justify-content: center;
+  }
+  .layout-overlay { display: block; position: fixed; inset: 0; background: rgba(16, 21, 29, 0.45); z-index: 40; }
+  .layout-main { margin-top: 56px; height: calc(100dvh - 56px); }
+
+  .sb {
+    position: fixed; top: 0; left: 0; bottom: 0; height: 100dvh;
+    width: min(var(--sidebar-w), 85vw); z-index: 50; overflow-y: auto;
+    transform: translateX(-100%); visibility: hidden;
+    transition: transform 0.2s ease, visibility 0s linear 0.2s;
+    box-shadow: var(--shadow-lg);
+  }
+  .sb.sb-aberto {
+    transform: translateX(0); visibility: visible;
+    transition: transform 0.2s ease;
+  }
+
+  /* Evita o zoom automático do iPhone ao tocar num campo */
+  input, select, textarea { font-size: 16px !important; }
+
+  /* ---------- Dashboard ---------- */
+  .dashboard { padding: 16px; gap: 14px; }
+  .dashboard .dash-header { flex-wrap: wrap; }
+  .dashboard .metrics-grid { gap: 10px; }
+  .dashboard .metric-card { padding: 14px; }
+  .dashboard .metric-value { font-size: 22px; }
+  .dashboard .chart-card { padding: 14px; }
+  .dashboard .bar-chart { overflow-x: auto; gap: 4px; }
+  .dashboard .bar-col { min-width: 22px; }
+  .dashboard .donut-name { width: 90px; }
+  .dashboard .hf-item { flex-wrap: wrap; }
+  .hfa { padding: 14px; }
+  .hfa-head { flex-wrap: wrap; }
+  .hfa-item { flex-wrap: wrap; }
+  .hfa-motivo { flex-basis: 100%; order: 3; }
+
+  /* ---------- Conversas ---------- */
+  .conversas-topbar { padding: 0 16px; }
+  .nova-conversa-form { flex-direction: column; align-items: stretch; padding: 12px 16px; }
+  .conversas-search { margin: 12px 16px 0; }
+  .conversas-list { padding: 12px 16px 16px; }
+  .conversa-row { padding: 10px 12px; gap: 10px; }
+  .conversa-confirma { flex-wrap: wrap; }
+
+  /* ---------- Chat ---------- */
+  .chat-head { padding: 0 12px; gap: 10px; }
+  .chat-msgs { padding: 14px 12px; }
+  .msg { max-width: 85%; }
+  .chat-input-area { padding: 10px 12px; }
+
+  /* ---------- Agendamentos ---------- */
+  .agenda-topbar { padding: 0 16px; }
+  .agenda-form { padding: 12px 16px; }
+  .agenda-erro { padding: 10px 16px; }
+  .agenda-filtros { padding: 12px 16px 6px; overflow-x: auto; }
+  .agenda-filtro { flex-shrink: 0; white-space: nowrap; }
+  .agenda-corpo { flex-direction: column; gap: 0; padding: 0 16px; overflow-y: auto; }
+  .cal { width: 100%; align-self: stretch; }
+  .agenda-corpo .agenda-lista { flex: none; overflow: visible; padding: 8px 0 16px; }
+  .agenda-item { flex-wrap: wrap; gap: 10px; padding: 12px; }
+  .agenda-info { flex: 1 1 calc(100% - 70px); }
+  .agenda-acoes { margin-left: auto; }
+
+  /* Modais viram painel na parte de baixo da tela */
+  .mdl-overlay { padding: 0; align-items: flex-end; }
+  .mdl { max-width: 100%; max-height: 92dvh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .mdl-head { padding: 14px 16px; }
+  .mdl-corpo { padding: 16px; }
+  .mdl-rodape { padding: 12px 16px; }
+  .mdl-linha { flex-direction: column; }
+  .hora-grade { grid-template-columns: repeat(4, 1fr); }
+
+  /* ---------- Pacientes ---------- */
+  .pacientes-topbar { height: auto; min-height: 52px; padding: 8px 16px; flex-wrap: wrap; gap: 8px; }
+  .pacientes-search { margin: 12px 16px 0; }
+  .pacientes-list { padding: 12px 16px 16px; }
+  .paciente-row { padding: 10px 12px; gap: 10px; }
+  .paciente-plano { display: none; }
+  .paciente-acoes { margin-left: 0; }
+  .paciente-confirma { flex-wrap: wrap; }
+
+  /* ---------- Histórico do paciente ---------- */
+  .historico-topbar { padding: 0 16px; }
+  .historico-body { flex-direction: column; overflow-y: auto; }
+  .perfil-col { width: 100%; flex-shrink: 0; overflow: visible; border-right: none; border-bottom: 1px solid var(--gray-200); }
+  .historico-main { flex: none; overflow: visible; padding: 16px; }
+  .tabs { overflow-x: auto; }
+  .sec-card { overflow-x: auto; }
+  .conv-table { min-width: 520px; }
+  .conv-table th, .conv-table td { padding: 10px 12px; }
+  .tl-header { flex-direction: column; gap: 2px; }
+
+  /* ---------- Configurações da clínica ---------- */
+    .cfg-topbar { height: auto; min-height: 56px; padding: 8px 16px; flex-wrap: wrap; gap: 8px 12px; }
+  .cfg-topbar-title { flex: 1 1 0; min-width: 0; font-size: 16px; line-height: 1.25; }
+  .cfg-topbar .btn { flex-shrink: 0; white-space: nowrap; padding: 9px 12px; }
+  .cfg-topbar .save-status { display: none; }
+  .cfg-topbar .save-status.visible { display: flex; order: 3; flex-basis: 100%; }
+  .cfg-body { flex-direction: column; overflow: hidden; }
+  .page-nav {
+    width: 100%; flex-shrink: 0; flex-direction: row; flex-wrap: wrap;
+    overflow: visible; padding: 8px 12px; gap: 6px;
+    border-right: none; border-bottom: 1px solid var(--gray-100);
+  }
+  .page-nav-item { padding: 8px 12px; }
+  .page-content { flex: 1; overflow-y: auto; padding: 16px; }
+  .cfg-card-header, .cfg-card-body { padding: 16px; }
+  .form-grid, .form-grid.cols3 { grid-template-columns: 1fr; }
+  .horario-grid { grid-template-columns: repeat(2, 1fr); }
+  .toggle-row { flex-wrap: wrap; }
+  .exame-item-head { flex-wrap: wrap; }
+  .add-conv-row { flex-wrap: wrap; }
+  .add-conv-row select { min-width: 0; flex: 1 1 100%; }
+  .conv-tag:has(.medico-valor) {
+    flex-wrap: wrap; width: 100%; gap: 4px 8px;
+    border-radius: 16px; padding: 10px 14px;
+  }
+  .conv-tag:has(.medico-valor) button { order: 1; margin-left: auto; }
+  .conv-tag:has(.medico-valor)::after { content: ''; order: 2; flex-basis: 100%; height: 0; }
+  .conv-tag .medico-valor { order: 3; width: 110px; flex-shrink: 0; }
+  .conv-tag .medico-extra { order: 3; flex: 1; width: auto; min-width: 0; }
+  .save-bar { padding: 12px 16px; }
+}
+
+@media (max-width: 420px) {
+  .dashboard .metrics-grid { grid-template-columns: 1fr; }
+}

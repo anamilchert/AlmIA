@@ -11,6 +11,7 @@ import Agendamentos from './pages/Agendamentos/Agendamentos';
 import Login from './pages/Login/Login';
 import { AuthProvider } from './context/AuthContext';
 import './styles/theme.css';
+import './styles/responsivo.css';
 
 function Pagina({ ativo, children }) {
   return <Layout ativo={ativo}>{children}</Layout>;
