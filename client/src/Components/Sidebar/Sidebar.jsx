@@ -33,7 +33,7 @@ function iniciais(nome = '') {
     .join('');
 }
 
-export default function Sidebar({ ativo = 'clinica' }) {
+export default function Sidebar({ ativo = 'clinica', aberto = false, onFechar = () => {} }) {
   const navigate = useNavigate();
   const { total } = useHandoffs();
   const { usuario, sair } = useAuth();
@@ -44,8 +44,13 @@ export default function Sidebar({ ativo = 'clinica' }) {
     navigate('/login');
   }
 
+  function irPara(path) {
+  navigate(path);
+  onFechar();
+}
+
   return (
-    <aside className="sb">
+<aside className={`sb ${aberto ? 'sb-aberto' : ''}`}>
       <div className="sb-logo">
         <div className="sb-logo-mark">A</div>
         <div>

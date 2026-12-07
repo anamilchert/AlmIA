@@ -131,9 +131,7 @@ export default function HistoricoPaciente() {
 
           <div className="stats-grid">
             <div className="stat-box"><div className="stat-n">{stats.consultas}</div><div className="stat-l">Consultas</div></div>
-            <div className="stat-box"><div className="stat-n">{stats.conversas}</div><div className="stat-l">Conversas</div></div>
             <div className="stat-box"><div className="stat-n">{stats.especialidades}</div><div className="stat-l">Especialidades</div></div>
-            <div className="stat-box"><div className="stat-n">{stats.emAberto}</div><div className="stat-l">Em aberto</div></div>
           </div>
 
           {paciente.observacoesInternas && (
@@ -148,7 +146,6 @@ export default function HistoricoPaciente() {
         <main className="historico-main">
           <div className="tabs">
             <div className={`tab ${aba === 'timeline' ? 'on' : ''}`} onClick={() => setAba('timeline')}>Linha do tempo</div>
-            <div className={`tab ${aba === 'conversas' ? 'on' : ''}`} onClick={() => setAba('conversas')}>Conversas</div>
             <div className={`tab ${aba === 'agendamentos' ? 'on' : ''}`} onClick={() => setAba('agendamentos')}>Agendamentos</div>
           </div>
 
@@ -180,31 +177,6 @@ export default function HistoricoPaciente() {
                   </div>
                 ))}
               </div>
-            </div>
-          )}
-
-          {aba === 'conversas' && (
-            <div className="sec-card">
-              <div className="sec-head">
-                <span className="sec-title">Histórico de conversas</span>
-                <span className="sec-count">{paciente.conversasResumo.length} conversas</span>
-              </div>
-              <table className="conv-table">
-                <thead>
-                  <tr><th>Data</th><th>Assunto</th><th>Atendimento</th><th>Msgs</th><th>Duração</th></tr>
-                </thead>
-                <tbody>
-                  {paciente.conversasResumo.map((c, i) => (
-                    <tr key={i}>
-                      <td>{new Date(c.data).toLocaleString('pt-BR')}</td>
-                      <td>{c.assunto}</td>
-                      <td><span className={`ct-status ct-${c.atendimento === 'humano' ? 'human' : 'bot'}`}>{c.atendimento === 'humano' ? 'Humano' : 'IA'}</span></td>
-                      <td>{c.mensagens}</td>
-                      <td>{c.duracaoMinutos != null ? `${c.duracaoMinutos} min` : 'Em andamento'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
           )}
 

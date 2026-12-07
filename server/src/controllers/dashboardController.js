@@ -37,11 +37,13 @@ function calcularTempoMedioRespostaSeg(conversas, inicio) {
     conversa.mensagens.forEach((m) => {
       const quando = new Date(m.data).getTime();
       if (m.remetente === 'paciente') {
-        if (aguardandoDesde === null) aguardandoDesde = quando;
-      } else if (aguardandoDesde !== null) {
-        if (aguardandoDesde >= inicio.getTime()) tempos.push((quando - aguardandoDesde) / 1000);
-        aguardandoDesde = null;
+      if (aguardandoDesde === null) aguardandoDesde = quando;
+    } else if (aguardandoDesde !== null) {
+      if (m.remetente === 'bot' && aguardandoDesde >= inicio.getTime()) {
+        tempos.push((quando - aguardandoDesde) / 1000);
       }
+      aguardandoDesde = null;
+    }
     });
   });
 
@@ -67,8 +69,8 @@ async function obterMetricas(req, res) {
       agendamentosIA,
       handoffsRecentes
     ] = await Promise.all([
-      contarPeriodo(inicio, fimHoje),
-      contarPeriodo(inicioOntem, inicio),
+      contarPeriodo(req.ownerId, inicio, fimHoje),
+      contarPeriodo(req.ownerId, inicioOntem, inicio),
       Conversa.find({ ownerId: req.ownerId, ultimaMensagemEm: { $gte: inicio } }).select('mensagens'),
       Conversa.aggregate([
         { $match: { ownerId: req.ownerId, createdAt: { $gte: inicio } } },
