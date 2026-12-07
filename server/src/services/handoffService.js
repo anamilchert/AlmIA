@@ -58,18 +58,30 @@ function interpretarResposta(conversa, resposta) {
   return resposta;
 }
 
+function vincularPaciente(conversa, contato) {
+  if (contato.pacienteId && !conversa.pacienteId) {
+    conversa.pacienteId = contato.pacienteId;
+    conversa.nome = contato.nome;
+    conversa.estado = 'livre';
+    conversa.mensagemPendente = null;
+  }
+}
+
 async function responderIA(conversa, { handoffEmFalha = true } = {}) {
+  const contato = {
+    pacienteId: conversa.pacienteId,
+    nome: conversa.nome,
+    telefone: conversa.telefone
+  };
   try {
-          const resposta = await gerarResposta(conversa.mensagens, {
+    const resposta = await gerarResposta(conversa.mensagens, {
       ownerId: conversa.ownerId,
-      contato: {
-        pacienteId: conversa.pacienteId,
-        nome: conversa.nome,
-        telefone: conversa.telefone
-      }
+      contato
     });
+    vincularPaciente(conversa, contato);
     return interpretarResposta(conversa, resposta);
   } catch (e) {
+    vincularPaciente(conversa, contato);
     console.error('[IA] Falha ao responder na conversa', String(conversa._id), '-', e.message);
     if (handoffEmFalha) marcarHandoff(conversa, 'falha_ia', 'media');
     return null;
