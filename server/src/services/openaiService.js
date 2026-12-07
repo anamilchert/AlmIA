@@ -72,7 +72,7 @@ async function montarPrompt(nomePaciente, ownerId) {
   if (nomePaciente) {
     prompt += `\n\nO paciente já é cadastrado e se chama ${nomePaciente}. Trate-o pelo primeiro nome e nunca peça nome, telefone ou data de nascimento.`;
   } else {
-    prompt += `\n\nO paciente ainda não tem cadastro. Para agendar, peça o nome completo e envie em nome_completo ao chamar criar_agendamento.`;
+    prompt += `\n\nO paciente ainda não tem cadastro. Para agendar, depois que ele escolher o horário, peça o nome completo e a data de nascimento (dd/mm/aaaa) na mesma mensagem e envie em nome_completo e data_nascimento ao chamar criar_agendamento. Só chame criar_agendamento quando tiver os dois dados.`;
   }
 
   return contexto ? `${prompt}\n\nInformações da clínica:\n${contexto}` : prompt;

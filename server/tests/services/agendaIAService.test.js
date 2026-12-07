@@ -4,9 +4,14 @@ jest.mock('../../src/models/Agendamento', () => ({
   create: jest.fn(),
 }));
 jest.mock('../../src/models/ClinicConfig', () => ({ findOne: jest.fn() }));
+jest.mock('../../src/models/Paciente', () => ({
+  findOne: jest.fn(),
+  create: jest.fn(),
+}));
 
 const Agendamento = require('../../src/models/Agendamento');
 const ClinicConfig = require('../../src/models/ClinicConfig');
+const Paciente = require('../../src/models/Paciente');
 const {
   ferramentas,
   executarFerramenta,
@@ -295,16 +300,57 @@ describe('agendar', () => {
     expect(criado.data.getTime()).toBe(new Date('2026-11-17T08:30:00-03:00').getTime());
   });
 
-  it('cria o agendamento de quem ainda não é cadastrado, sem telefone', async () => {
-    const r = await agendar(OWNER, {}, { ...params, nome_completo: '  Ana Nova ' });
+  it('cadastra o paciente novo e cria o agendamento ligado a ele', async () => {
+    Paciente.findOne.mockResolvedValue(null);
+    Paciente.create.mockResolvedValue({ _id: 'pNovo', nome: 'Ana Nova' });
+    const contato = { telefone: '5547999999999' };
+
+    const r = await agendar(
+      OWNER,
+      contato,
+      { ...params, nome_completo: '  Ana Nova ', data_nascimento: '12/03/1990' }
+    );
 
     expect(r.ok).toBe(true);
-    expect(Agendamento.findOne).not.toHaveBeenCalled();
+    expect(Paciente.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ownerId: OWNER,
+        nome: 'Ana Nova',
+        telefone: '5547999999999',
+        dataNascimento: new Date(Date.UTC(1990, 2, 12)),
+      })
+    );
     expect(Agendamento.create.mock.calls[0][0]).toMatchObject({
       nome: 'Ana Nova',
-      pacienteId: null,
-      telefone: '',
+      pacienteId: 'pNovo',
+      telefone: '5547999999999',
     });
+    expect(contato).toMatchObject({ pacienteId: 'pNovo', nome: 'Ana Nova' });
+  });
+
+  it('reaproveita o paciente que já existe com o mesmo nome', async () => {
+    Paciente.findOne.mockResolvedValue({ _id: 'pExistente', nome: 'Ana Nova' });
+
+    const r = await agendar(
+      OWNER,
+      {},
+      { ...params, nome_completo: 'ana nova', data_nascimento: '12/03/1990' }
+    );
+
+    expect(r.ok).toBe(true);
+    expect(Paciente.create).not.toHaveBeenCalled();
+    expect(Agendamento.create.mock.calls[0][0]).toMatchObject({
+      nome: 'Ana Nova',
+      pacienteId: 'pExistente',
+    });
+  });
+
+  it('pede a data de nascimento de quem ainda não é cadastrado', async () => {
+    const r = await agendar(OWNER, {}, { ...params, nome_completo: 'Ana Nova' });
+
+    expect(r).toHaveProperty('erro');
+    expect(Paciente.create).not.toHaveBeenCalled();
+    expect(Agendamento.create).not.toHaveBeenCalled();
   });
 
   it('escolhe o médico que estiver livre', async () => {
