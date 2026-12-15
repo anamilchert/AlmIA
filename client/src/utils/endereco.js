@@ -56,3 +56,14 @@ export function formatarEndereco(endereco) {
   if (e.cep) linha += `${linha ? ' — ' : ''}CEP ${e.cep}`;
   return linha;
 }
+
+export function linhasEndereco(endereco) {
+  if (typeof endereco === 'string') return endereco.trim() ? [endereco.trim()] : [];
+  const e = normalizarEndereco(endereco);
+  const local = [e.cidade, e.estado].filter(Boolean).join('/');
+  return [
+    [e.rua, e.numero, e.complemento].filter(Boolean).join(', '),
+    e.bairro,
+    [local, e.cep && `CEP ${e.cep}`].filter(Boolean).join(' · '),
+  ].filter(Boolean);
+}
