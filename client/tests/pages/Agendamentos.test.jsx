@@ -17,11 +17,13 @@ vi.mock('../../src/api/pacienteApi', () => ({ listarPacientes: vi.fn(), criarPac
 vi.mock('../../src/api/clinicConfigApi', () => ({ getClinicConfig: vi.fn() }));
 vi.mock('../../src/context/AuthContext', () => ({ useAuth: vi.fn() }));
 
-const agora = new Date().toISOString();
+const futuro = new Date(Date.now() + 3600 * 1000).toISOString();
+const passado = new Date(Date.now() - 3600 * 1000).toISOString();
 
 const agendamentos = [
-  { _id: 'ag1', nome: 'Ana Souza', especialidade: 'Ortopedia', medico: 'Dr. Ricardo', data: agora, status: 'confirmado' },
-  { _id: 'ag2', nome: 'Bia Lima', especialidade: 'Ortopedia', medico: 'Dr. Ricardo', data: agora, status: 'cancelado' },
+  { _id: 'ag1', nome: 'Ana Souza', especialidade: 'Ortopedia', medico: 'Dr. Ricardo', data: futuro, status: 'confirmado' },
+  { _id: 'ag3', nome: 'Caio Reis', especialidade: 'Ortopedia', medico: 'Dr. Ricardo', data: passado, status: 'concluido' },
+  { _id: 'ag2', nome: 'Bia Lima', especialidade: 'Ortopedia', medico: 'Dr. Ricardo', data: futuro, status: 'cancelado' },
 ];
 
 function Local() {
@@ -61,6 +63,12 @@ describe('Agendamentos — atender', () => {
     renderizar();
     await screen.findByText('Bia Lima');
     expect(screen.queryByRole('button', { name: 'Atender Bia Lima' })).not.toBeInTheDocument();
+  });
+
+  it('não mostra Atender quando a data e o horário já passaram', async () => {
+    renderizar();
+    await screen.findByText('Caio Reis');
+    expect(screen.queryByRole('button', { name: 'Atender Caio Reis' })).not.toBeInTheDocument();
   });
 
   it('a recepção não vê o botão Atender', async () => {
