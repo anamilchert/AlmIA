@@ -5,9 +5,9 @@ import {
   FileCheck, CalendarCheck, UserPlus, UserCheck, Stethoscope, MessagesSquare,
   CalendarX, XCircle, Pencil
 } from 'lucide-react';
-import { obterPaciente, atualizarPaciente } from '../../api/pacienteApi';
-import EnderecoFields from '../../Components/EnderecoFields/EnderecoFields';
-import { ENDERECO_VAZIO, enderecoVazio, formatarEndereco } from '../../utils/endereco';
+import { obterPaciente } from '../../api/pacienteApi';
+import { enderecoVazio, linhasEndereco } from '../../utils/endereco';
+import ModalEditarPaciente from './ModalEditarPaciente';
 import './HistoricoPaciente.css';
 
 const ICONE_EVENTO = {
@@ -48,16 +48,23 @@ function calcularIdade(dataNascimento) {
   return idade;
 }
 
+function Linha({ icone, rotulo, children }) {
+  return (
+    <div className="ps-row">
+      <span className="ps-ico">{icone}</span>
+      <span className="ps-label">{rotulo}</span>
+      <div className="ps-valor">{children || <span className="ps-vazio">Não informado</span>}</div>
+    </div>
+  );
+}
+
 export default function HistoricoPaciente() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [dados, setDados] = useState(null);
   const [aba, setAba] = useState('timeline');
   const [carregando, setCarregando] = useState(true);
-  const [editandoEndereco, setEditandoEndereco] = useState(false);
-  const [enderecoRascunho, setEnderecoRascunho] = useState(ENDERECO_VAZIO);
-  const [salvandoEndereco, setSalvandoEndereco] = useState(false);
-  const [erroEndereco, setErroEndereco] = useState(null);
+  const [editando, setEditando] = useState(false);
 
   useEffect(() => {
     setCarregando(true);
@@ -66,29 +73,6 @@ export default function HistoricoPaciente() {
       .catch(() => setDados(null))
       .finally(() => setCarregando(false));
   }, [id]);
-
-  function iniciarEdicaoEndereco() {
-    setEnderecoRascunho({ ...ENDERECO_VAZIO, ...(dados.paciente.endereco || {}) });
-    setErroEndereco(null);
-    setEditandoEndereco(true);
-  }
-
-  async function salvarEndereco() {
-    setSalvandoEndereco(true);
-    setErroEndereco(null);
-    try {
-      const atualizado = await atualizarPaciente(id, { endereco: enderecoRascunho });
-      setDados((d) => ({
-        ...d,
-        paciente: { ...d.paciente, endereco: atualizado.endereco, cidade: atualizado.cidade ?? d.paciente.cidade }
-      }));
-      setEditandoEndereco(false);
-    } catch (err) {
-      setErroEndereco(err.message);
-    } finally {
-      setSalvandoEndereco(false);
-    }
-  }
 
   if (carregando) return <div className="historico-loading">Carregando...</div>;
   if (!dados) return <div className="historico-loading">Paciente não encontrado.</div>;
@@ -125,63 +109,34 @@ export default function HistoricoPaciente() {
           </div>
 
           <div className="perfil-section">
-            <div className="ps-title">Dados pessoais</div>
-            {paciente.dataNascimento && (
-              <div className="ps-row"><Calendar size={14} /><span>Nascimento</span>
-                <strong>{new Date(paciente.dataNascimento).toLocaleDateString('pt-BR')}{idade !== null ? ` (${idade} anos)` : ''}</strong>
-              </div>
-            )}
-            {paciente.telefone && (
-              <div className="ps-row"><Phone size={14} /><span>Telefone</span><strong>{paciente.telefone}</strong></div>
-            )}
-            {paciente.email && (
-              <div className="ps-row"><Mail size={14} /><span>E-mail</span><strong>{paciente.email}</strong></div>
-            )}
-            {paciente.cidade && enderecoVazio(paciente.endereco) && (
-              <div className="ps-row"><MapPin size={14} /><span>Cidade</span><strong>{paciente.cidade}</strong></div>
-            )}
-            <div className="ps-row ps-endereco">
-              <MapPin size={14} /><span>Endereço</span>
-              {!editandoEndereco && (
-                <>
-                  <strong>{enderecoVazio(paciente.endereco) ? 'Não cadastrado' : formatarEndereco(paciente.endereco)}</strong>
-                  <button type="button" className="ps-lapis" onClick={iniciarEdicaoEndereco} aria-label="Editar endereço">
-                    <Pencil size={12} />
-                  </button>
-                </>
-              )}
+            <div className="ps-head">
+              <div className="ps-title">Dados pessoais</div>
+              <button type="button" className="ps-editar" onClick={() => setEditando(true)} aria-label="Editar dados do paciente">
+                <Pencil size={13} /> Editar
+              </button>
             </div>
-            {editandoEndereco && (
-              <div className="ps-edit-endereco">
-                <EnderecoFields idPrefix="perfil-end" compacto value={enderecoRascunho} onChange={setEnderecoRascunho} />
-                <div className="ps-edit-acoes">
-                  <button type="button" className="ps-btn" onClick={() => setEditandoEndereco(false)}>
-                    Cancelar
-                  </button>
-                  <button type="button" className="ps-btn ps-btn-primario" onClick={salvarEndereco} disabled={salvandoEndereco}>
-                    {salvandoEndereco ? 'Salvando...' : 'Salvar endereço'}
-                  </button>
-                </div>
-              </div>
-            )}
-            {erroEndereco && <div className="ps-erro">{erroEndereco}</div>}
-            {paciente.cpf && (
-              <div className="ps-row"><IdCard size={14} /><span>CPF</span><strong>{paciente.cpf}</strong></div>
-            )}
+            <Linha icone={<Calendar size={16} />} rotulo="Nascimento">
+              {paciente.dataNascimento &&
+                `${new Date(paciente.dataNascimento).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}${idade !== null ? ` (${idade} anos)` : ''}`}
+            </Linha>
+            <Linha icone={<Phone size={16} />} rotulo="Telefone">{paciente.telefone}</Linha>
+            <Linha icone={<Mail size={16} />} rotulo="E-mail">{paciente.email}</Linha>
+            <Linha icone={<IdCard size={16} />} rotulo="CPF">{paciente.cpf}</Linha>
+            <Linha icone={<MapPin size={16} />} rotulo="Endereço">
+              {!enderecoVazio(paciente.endereco)
+                ? linhasEndereco(paciente.endereco).map((linha, i) => <div key={i}>{linha}</div>)
+                : paciente.cidade}
+            </Linha>
           </div>
 
-          {paciente.planoSaude?.operadora && (
-            <div className="perfil-section">
+          <div className="perfil-section">
+            <div className="ps-head">
               <div className="ps-title">Plano de saúde</div>
-              <div className="ps-row"><Building2 size={14} /><span>Operadora</span><strong>{paciente.planoSaude.operadora}</strong></div>
-              {paciente.planoSaude.carteirinha && (
-                <div className="ps-row"><FileCheck size={14} /><span>Carteirinha</span><strong>{paciente.planoSaude.carteirinha}</strong></div>
-              )}
-              {paciente.planoSaude.validade && (
-                <div className="ps-row"><CalendarCheck size={14} /><span>Validade</span><strong>{paciente.planoSaude.validade}</strong></div>
-              )}
             </div>
-          )}
+            <Linha icone={<Building2 size={16} />} rotulo="Operadora">{paciente.planoSaude?.operadora}</Linha>
+            <Linha icone={<FileCheck size={16} />} rotulo="Carteirinha">{paciente.planoSaude?.carteirinha}</Linha>
+            <Linha icone={<CalendarCheck size={16} />} rotulo="Validade">{paciente.planoSaude?.validade}</Linha>
+          </div>
 
           <div className="stats-grid">
             <div className="stat-box"><div className="stat-n">{stats.consultas}</div><div className="stat-l">Consultas</div></div>
@@ -195,6 +150,17 @@ export default function HistoricoPaciente() {
             </div>
           )}
         </aside>
+
+        {editando && (
+          <ModalEditarPaciente
+            paciente={paciente}
+            onFechar={() => setEditando(false)}
+            onSalvo={(atualizado) => {
+              setDados((d) => ({ ...d, paciente: atualizado }));
+              setEditando(false);
+            }}
+          />
+        )}
 
         {/* CONTEÚDO */}
         <main className="historico-main">
