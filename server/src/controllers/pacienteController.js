@@ -5,6 +5,7 @@ const Conversa = require('../models/Conversa');
 const Anotacao = require('../models/Anotacao');
 const Receita = require('../models/Receita');
 const Atestado = require('../models/Atestado');
+const Agendamento = require('../models/Agendamento');
 const { normalizarEndereco } = require('../utils/endereco');
 
 async function listarPacientes(req, res) {
@@ -35,8 +36,26 @@ async function obterPaciente(req, res) {
       Atestado.find(filtro).lean()
     ]);
 
+    const agendamentoId = req.query && req.query.agendamento;
+    let agendamento = null;
+    if (agendamentoId) {
+      const encontrado = await Agendamento.findOne({
+        _id: agendamentoId,
+        ownerId: req.ownerId
+      }).lean().catch(() => null);
+      if (encontrado && String(encontrado.pacienteId) === String(paciente._id)) {
+        agendamento = {
+          _id: encontrado._id,
+          medico: encontrado.medico || '',
+          especialidade: encontrado.especialidade || '',
+          data: encontrado.data
+        };
+      }
+    }
+
     res.json({
       paciente,
+      ...(agendamentoId ? { agendamento } : {}),
       timeline: buildTimelinePaciente(paciente, { anotacoes, receitas, atestados }),
       stats: {
         consultas: paciente.consultas.length,
