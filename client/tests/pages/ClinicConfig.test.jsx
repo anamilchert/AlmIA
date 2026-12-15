@@ -12,11 +12,8 @@ vi.mock('../../src/api/clinicConfigApi', () => ({
 const configBase = () => ({
   dadosGerais: {
     nomeClinica: 'Clínica Doutor Ortopedia',
-    cnpj: '',
     telefonePrincipal: '',
-    whatsappAtendimento: '',
     endereco: '',
-    site: '',
   },
   horarios: [],
   convenios: ['Amil'],
@@ -24,7 +21,6 @@ const configBase = () => ({
   medicos: [{ nome: 'Dr. Ricardo', especialidade: 'Ortopedia', valorConsulta: 250 }],
   preparoExames: [],
   mensagensBot: { boasVindas: '', foraHorario: '' },
-  avancado: {},
 });
 
 async function abrirSecao(nome) {
@@ -112,7 +108,7 @@ describe('ClinicConfig', () => {
     expect(campo).toHaveValue(null);
   });
 
-  it('envia na hora de salvar o valor e a opção de consulta particular', async () => {
+  it('envia na hora de salvar o valor da consulta', async () => {
     render(<ClinicConfig />);
     await screen.findByText('Configurações da clínica');
 
@@ -121,14 +117,10 @@ describe('ClinicConfig', () => {
       target: { value: '500' },
     });
 
-    await abrirSecao('Convênios');
-    await userEvent.click(screen.getByRole('button', { name: 'toggle' }));
-
     await userEvent.click(screen.getByRole('button', { name: /Salvar alterações/ }));
 
     expect(saveClinicConfig).toHaveBeenCalledWith(
       expect.objectContaining({
-        aceitaParticular: false,
         medicos: [expect.objectContaining({ nome: 'Dr. Ricardo', valorConsulta: 500 })],
       })
     );
