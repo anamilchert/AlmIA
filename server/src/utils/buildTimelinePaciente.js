@@ -84,6 +84,7 @@ function buildTimelinePaciente(paciente, extras = {}) {
     eventos.push({
       tipo: 'anotacao',
       id: String(a._id),
+      agendamentoId: a.agendamentoId ? String(a.agendamentoId) : null,
       titulo: 'Anotação da consulta',
       data: a.criadaEm,
       detalhe: a.texto,
