@@ -1,5 +1,6 @@
 const Receita = require('../models/Receita');
 const Paciente = require('../models/Paciente');
+const { normalizarEndereco, enderecoCompleto } = require('../utils/endereco');
 
 const TIPOS = ['simples', 'controle_especial'];
 const STATUS = ['emitida', 'cancelada'];
@@ -30,8 +31,8 @@ function validarReceita({ tipo, medico, crm, pacienteEndereco, itens }) {
   }
   if (tipo === 'controle_especial') {
     if (!texto(crm)) return 'O CRM do médico é obrigatório na receita de controle especial.';
-    if (!texto(pacienteEndereco)) {
-      return 'O endereço do paciente é obrigatório na receita de controle especial.';
+    if (!enderecoCompleto(pacienteEndereco)) {
+      return 'O endereço do paciente (rua, número, cidade e estado) é obrigatório na receita de controle especial.';
     }
     if (itens.some((i) => !i.quantidade)) {
       return 'Informe a quantidade de cada medicamento na receita de controle especial.';
@@ -72,7 +73,7 @@ async function criarReceita(req, res) {
       ownerId: req.ownerId,
       pacienteId: paciente._id,
       pacienteNome: paciente.nome,
-      pacienteEndereco: texto(pacienteEndereco),
+      pacienteEndereco: normalizarEndereco(pacienteEndereco),
       tipo,
       medico: texto(medico),
       crm: texto(crm),
