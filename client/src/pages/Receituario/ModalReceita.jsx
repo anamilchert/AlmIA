@@ -3,6 +3,14 @@ import { X, Search, Plus, Trash2 } from 'lucide-react';
 import { listarPacientes, atualizarPaciente } from '../../api/pacienteApi';
 import { criarReceita } from '../../api/receitaApi';
 import { getClinicConfig } from '../../api/clinicConfigApi';
+import EnderecoFields from '../../Components/EnderecoFields/EnderecoFields';
+import {
+  ENDERECO_VAZIO,
+  enderecoCompleto,
+  enderecosIguais,
+  enderecoVazio,
+  normalizarEndereco,
+} from '../../utils/endereco';
 
 const ITEM_VAZIO = { medicamento: '', posologia: '', quantidade: '' };
 
@@ -14,7 +22,7 @@ export default function ModalReceita({ onFechar, onSalvo }) {
   const [tipo, setTipo] = useState('simples');
   const [medicoIdx, setMedicoIdx] = useState('');
   const [crm, setCrm] = useState('');
-  const [endereco, setEndereco] = useState('');
+  const [endereco, setEndereco] = useState(ENDERECO_VAZIO);
   const [salvarEndereco, setSalvarEndereco] = useState(false);
   const [itens, setItens] = useState([{ ...ITEM_VAZIO }]);
   const [observacoes, setObservacoes] = useState('');
@@ -30,8 +38,8 @@ export default function ModalReceita({ onFechar, onSalvo }) {
 
   const controlado = tipo === 'controle_especial';
   const medicoAtual = medicoIdx === '' ? null : medicos[Number(medicoIdx)];
-  const enderecoCadastrado = (paciente?.endereco || '').trim();
-  const enderecoNovo = endereco.trim() !== '' && endereco.trim() !== enderecoCadastrado;
+  const enderecoCadastrado = !enderecoVazio(paciente?.endereco);
+  const enderecoNovo = !enderecoVazio(endereco) && !enderecosIguais(endereco, paciente?.endereco);
 
   function escolherMedico(valor) {
     setMedicoIdx(valor);
@@ -42,13 +50,13 @@ export default function ModalReceita({ onFechar, onSalvo }) {
   function escolherPaciente(p) {
     setPaciente(p);
     setBusca('');
-    setEndereco(p.endereco || '');
-    setSalvarEndereco(!(p.endereco || '').trim());
+    setEndereco({ ...ENDERECO_VAZIO, ...normalizarEndereco(p.endereco) });
+    setSalvarEndereco(enderecoVazio(p.endereco));
   }
 
   function trocarPaciente() {
     setPaciente(null);
-    setEndereco('');
+    setEndereco(ENDERECO_VAZIO);
     setSalvarEndereco(false);
   }
 
@@ -72,6 +80,9 @@ export default function ModalReceita({ onFechar, onSalvo }) {
     e.preventDefault();
     if (!paciente) return setErro('Escolha o paciente.');
     if (!medicoAtual) return setErro('Escolha o médico.');
+    if (controlado && !enderecoCompleto(endereco)) {
+      return setErro('Preencha rua, número, cidade e estado do paciente.');
+    }
     setErro(null);
     setSalvando(true);
     try {
@@ -80,12 +91,12 @@ export default function ModalReceita({ onFechar, onSalvo }) {
         tipo,
         medico: medicoAtual.nome,
         crm,
-        pacienteEndereco: endereco,
+        pacienteEndereco: normalizarEndereco(endereco),
         itens,
         observacoes,
       });
       if (salvarEndereco && enderecoNovo) {
-        await atualizarPaciente(paciente._id, { endereco: endereco.trim() }).catch(() => null);
+        await atualizarPaciente(paciente._id, { endereco: normalizarEndereco(endereco) }).catch(() => null);
       }
       onSalvo(nova);
     } catch (err) {
@@ -172,18 +183,10 @@ export default function ModalReceita({ onFechar, onSalvo }) {
           </div>
 
           <div className="rec-campo">
-            <label htmlFor="rec-endereco">
-              {controlado ? 'Endereço do paciente (obrigatório)' : 'Endereço do paciente'}
-            </label>
-            <input
-              id="rec-endereco"
-              value={endereco}
-              placeholder="Rua, número, bairro, cidade"
-              maxLength={300}
-              onChange={(e) => setEndereco(e.target.value)}
-            />
-            {paciente && !enderecoCadastrado && !endereco.trim() && (
-              <div className="rec-dica">Este paciente não tem endereço cadastrado. Digite aqui.</div>
+            <span>{controlado ? 'Endereço do paciente (obrigatório)' : 'Endereço do paciente'}</span>
+            <EnderecoFields idPrefix="rec-end" obrigatorio={controlado} value={endereco} onChange={setEndereco} />
+            {paciente && !enderecoCadastrado && enderecoVazio(endereco) && (
+              <div className="rec-dica">Este paciente não tem endereço cadastrado. Digite o CEP ou preencha os campos.</div>
             )}
             {paciente && enderecoNovo && (
               <label className="rec-check">
@@ -192,7 +195,9 @@ export default function ModalReceita({ onFechar, onSalvo }) {
                   checked={salvarEndereco}
                   onChange={(e) => setSalvarEndereco(e.target.checked)}
                 />
-                Salvar este endereço no cadastro do paciente
+                {enderecoCadastrado
+                  ? 'Atualizar o endereço no cadastro do paciente'
+                  : 'Salvar este endereço no cadastro do paciente'}
               </label>
             )}
           </div>
@@ -200,7 +205,7 @@ export default function ModalReceita({ onFechar, onSalvo }) {
           <div className="rec-linha">
             <label className="rec-campo">
               <span>Médico</span>
-              <select value={medicoIdx} onChange={(e) => escolherMedico(e.target.value)}>
+              <select aria-label="Médico" value={medicoIdx} onChange={(e) => escolherMedico(e.target.value)}>
                 <option value="">Selecione o médico...</option>
                 {medicos.map((m, i) => (
                   <option key={`${m.nome}-${m.especialidade}-${i}`} value={i}>
