@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { FilePlus2, Pencil, Trash2, FileText } from 'lucide-react';
+import { FilePlus2, FileCheck, Pencil, Trash2, FileText } from 'lucide-react';
+import { TITULO_ATESTADO } from '../../utils/atestado';
 
 const TITULO_RECEITA = {
   simples: 'Receita simples',
@@ -14,6 +15,7 @@ function formatarDataHora(valor) {
 
 export default function AnotacaoCard({
   evento, ehGestor, ehAutor, onEditar, onExcluir, onAdicionarReceita, onVerReceita,
+  onAdicionarAtestado, onVerAtestado,
 }) {
   const [editando, setEditando] = useState(false);
   const [rascunho, setRascunho] = useState(evento.detalhe);
@@ -85,6 +87,26 @@ export default function AnotacaoCard({
         {evento.editadaEm && <span>editada em {formatarDataHora(evento.editadaEm)}</span>}
       </div>
 
+      {evento.atestados?.length > 0 && (
+        <div className="an-receitas">
+          {evento.atestados.map((t) => (
+            <button
+              type="button"
+              key={t._id}
+              className={`an-receita ${t.status === 'cancelado' ? 'cancelada' : ''}`}
+              onClick={() => onVerAtestado(t)}
+              aria-label={`Ver ${TITULO_ATESTADO[t.tipo] || 'atestado'}`}
+            >
+              <FileCheck size={14} />
+              <span>
+                {TITULO_ATESTADO[t.tipo] || 'Atestado'}
+                {t.status === 'cancelado' ? ' (cancelado)' : ''}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {evento.receitas.length > 0 && (
         <div className="an-receitas">
           {evento.receitas.map((r) => (
@@ -112,6 +134,9 @@ export default function AnotacaoCard({
         <div className="an-acoes">
           <button type="button" className="an-link" onClick={() => onAdicionarReceita(evento)}>
             <FilePlus2 size={14} /> Adicionar receita
+          </button>
+          <button type="button" className="an-link" onClick={() => onAdicionarAtestado(evento)}>
+            <FileCheck size={14} /> Adicionar atestado
           </button>
           {ehAutor && (
             <>
