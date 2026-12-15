@@ -2,6 +2,7 @@ const Paciente = require('../models/Paciente');
 const buildTimelinePaciente = require('../utils/buildTimelinePaciente');
 const XLSX = require('xlsx');
 const Conversa = require('../models/Conversa');
+const { normalizarEndereco } = require('../utils/endereco');
 
 async function listarPacientes(req, res) {
   try {
@@ -41,25 +42,26 @@ async function obterPaciente(req, res) {
 
 async function criarPaciente(req, res) {
   try {
-    const novoPaciente = await Paciente.create({
-      ...req.body,
-      ownerId: req.ownerId
-    });
+    const dados = { ...req.body, ownerId: req.ownerId };
+    if (req.body && req.body.endereco !== undefined) {
+      dados.endereco = normalizarEndereco(req.body.endereco);
+      if (dados.endereco.cidade && !dados.cidade) dados.cidade = dados.endereco.cidade;
+    }
+    const novoPaciente = await Paciente.create(dados);
     res.status(201).json(novoPaciente);
   } catch (err) {
     res.status(400).json({ erro: 'Erro ao criar paciente.', detalhes: err.message });
   }
 }
 
-const CAMPOS_EDITAVEIS = ['endereco'];
-
 async function atualizarPaciente(req, res) {
   try {
     const corpo = req.body || {};
     const mudancas = {};
-    CAMPOS_EDITAVEIS.forEach((campo) => {
-      if (typeof corpo[campo] === 'string') mudancas[campo] = corpo[campo].trim().slice(0, 300);
-    });
+    if (corpo.endereco && typeof corpo.endereco === 'object') {
+      mudancas.endereco = normalizarEndereco(corpo.endereco);
+      if (mudancas.endereco.cidade) mudancas.cidade = mudancas.endereco.cidade;
+    }
     if (!Object.keys(mudancas).length) {
       return res.status(400).json({ erro: 'Nenhum campo válido para atualizar.' });
     }
@@ -115,7 +117,15 @@ async function importarPacientes(req, res) {
         telefone: l.telefone ? String(l.telefone).trim() : '',
         dataNascimento: l.dataNascimento ? new Date(l.dataNascimento) : undefined,
         cidade: l.cidade || '',
-        endereco: l.endereco ? String(l.endereco).trim().slice(0, 300) : '',
+        endereco: normalizarEndereco({
+          cep: l.cep,
+          rua: l.rua,
+          numero: l.numero,
+          complemento: l.complemento,
+          bairro: l.bairro,
+          cidade: l.cidade,
+          estado: l.estado
+        }),
         email: l.email || '',
         planoSaude: l.operadora ? { operadora: l.operadora } : undefined
       }));
