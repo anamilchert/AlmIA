@@ -6,6 +6,7 @@ describe('rotas', () => {
     'conversaRoutes',
     'dashboardRoutes',
     'pacienteRoutes',
+    'receitaRoutes',
     'whatsappRoutes',
   ])('%s carrega e define rotas', (arquivo) => {
     const router = require(`../../src/routes/${arquivo}`);
