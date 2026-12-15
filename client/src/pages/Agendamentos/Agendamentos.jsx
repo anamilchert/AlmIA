@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Plus, Bot, Check, X, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Bot, Check, X, ChevronLeft, ChevronRight, Trash2, Stethoscope } from 'lucide-react';
 import {
-  listarAgendamentos, atualizarStatus, removerAgendamento
+  listarAgendamentos, atualizarStatus, removerAgendamento, obterPacienteDoAgendamento
 } from '../../api/agendamentoApi';
+import { useAuth } from '../../context/AuthContext';
 import ModalAgendamento from './ModalAgendamento';
 import './Agendamentos.css';
 
@@ -119,6 +121,9 @@ function Calendario({ mes, setMes, agendamentos, diaSelecionado, setDiaSeleciona
 }
 
 export default function Agendamentos() {
+  const navigate = useNavigate();
+  const { usuario } = useAuth();
+  const ehGestor = usuario?.papel === 'gestor';
   const [agendamentos, setAgendamentos] = useState([]);
   const [filtro, setFiltro] = useState('todos');
   const [carregando, setCarregando] = useState(true);
@@ -147,6 +152,16 @@ export default function Agendamentos() {
     try {
       const atualizado = await atualizarStatus(id, status);
       setAgendamentos((lista) => lista.map((a) => (a._id === id ? atualizado : a)));
+    } catch (err) {
+      setErro(err.message);
+    }
+  }
+
+  async function atender(agendamento) {
+    setErro(null);
+    try {
+      const { pacienteId } = await obterPacienteDoAgendamento(agendamento._id);
+      navigate(`/pacientes/${pacienteId}?agendamento=${agendamento._id}`);
     } catch (err) {
       setErro(err.message);
     }
@@ -250,6 +265,13 @@ export default function Agendamentos() {
                                    <span className={`agenda-status status-${a.status}`}>
                     {STATUS_LABEL[a.status] || a.status}
                   </span>
+
+                  {ehGestor && a.status !== 'cancelado' && (
+                    <button className="agenda-atender" onClick={() => atender(a)}
+                      aria-label={`Atender ${a.nome}`}>
+                      <Stethoscope size={14} /> Atender
+                    </button>
+                  )}
 
                   {a.status === 'pendente' && (
                     <div className="agenda-acoes">
