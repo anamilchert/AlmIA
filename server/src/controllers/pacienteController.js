@@ -4,6 +4,7 @@ const XLSX = require('xlsx');
 const Conversa = require('../models/Conversa');
 const Anotacao = require('../models/Anotacao');
 const Receita = require('../models/Receita');
+const Atestado = require('../models/Atestado');
 const { normalizarEndereco } = require('../utils/endereco');
 
 async function listarPacientes(req, res) {
@@ -28,14 +29,15 @@ async function obterPaciente(req, res) {
     }
 
     const filtro = { ownerId: req.ownerId, pacienteId: paciente._id };
-    const [anotacoes, receitas] = await Promise.all([
+    const [anotacoes, receitas, atestados] = await Promise.all([
       req.papel === 'gestor' ? Anotacao.find(filtro).lean() : [],
-      Receita.find(filtro).lean()
+      Receita.find(filtro).lean(),
+      Atestado.find(filtro).lean()
     ]);
 
     res.json({
       paciente,
-      timeline: buildTimelinePaciente(paciente, { anotacoes, receitas }),
+      timeline: buildTimelinePaciente(paciente, { anotacoes, receitas, atestados }),
       stats: {
         consultas: paciente.consultas.length,
         conversas: paciente.conversasResumo.length,
