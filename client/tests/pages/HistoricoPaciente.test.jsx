@@ -455,3 +455,79 @@ describe('HistoricoPaciente — atestados', () => {
     expect(screen.queryByRole('button', { name: /Adicionar atestado/ })).not.toBeInTheDocument();
   });
 });
+
+describe('HistoricoPaciente — atendimento pela agenda', () => {
+  const COM_CONSULTA = (timeline = []) => ({
+    ...resposta({}, timeline),
+    agendamento: { _id: 'ag1', medico: 'Dr. Ricardo', especialidade: 'Ortopedia', data: '2026-12-15T15:00:00.000Z' },
+  });
+
+  it('pede o paciente já com o id da consulta', async () => {
+    obterPaciente.mockResolvedValue(COM_CONSULTA());
+    renderizar('/pacientes/p1?agendamento=ag1');
+
+    await screen.findByText(/pela agenda/);
+    expect(obterPaciente).toHaveBeenCalledWith('p1', 'ag1');
+  });
+
+  it('emite atestado direto do atendimento com paciente e médico da consulta, sem anotação', async () => {
+    obterPaciente.mockResolvedValue(COM_CONSULTA());
+    criarAtestado.mockResolvedValue(ATESTADO);
+    renderizar('/pacientes/p1?agendamento=ag1');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Emitir atestado/ }));
+
+    const modal = within((await screen.findByRole('heading', { name: 'Novo atestado' })).closest('form'));
+    expect(modal.getByText('Maria Silva')).toBeInTheDocument();
+    await waitFor(() => expect(modal.getByLabelText('Médico')).toHaveValue('0'));
+    expect(modal.getByPlaceholderText('CRM/UF 00000')).toHaveValue('CRM/SC 111');
+
+    await userEvent.type(modal.getByLabelText('Dias de afastamento'), '2');
+    await userEvent.click(modal.getByRole('button', { name: 'Emitir atestado' }));
+
+    expect(criarAtestado).toHaveBeenCalledWith(
+      expect.objectContaining({ pacienteId: 'p1', anotacaoId: null, medico: 'Dr. Ricardo', diasAfastamento: 2 })
+    );
+    expect(await screen.findByRole('button', { name: /Imprimir/ })).toBeInTheDocument();
+  });
+
+  it('liga o atestado à anotação já escrita nessa consulta', async () => {
+    obterPaciente.mockResolvedValue(COM_CONSULTA([{ ...ANOTACAO, agendamentoId: 'ag1', atestados: [] }]));
+    criarAtestado.mockResolvedValue(ATESTADO);
+    renderizar('/pacientes/p1?agendamento=ag1');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Emitir atestado/ }));
+    const modal = within((await screen.findByRole('heading', { name: 'Novo atestado' })).closest('form'));
+    await waitFor(() => expect(modal.getByLabelText('Médico')).toHaveValue('0'));
+    await userEvent.type(modal.getByLabelText('Dias de afastamento'), '1');
+    await userEvent.click(modal.getByRole('button', { name: 'Emitir atestado' }));
+
+    expect(criarAtestado).toHaveBeenCalledWith(expect.objectContaining({ anotacaoId: 'a1' }));
+  });
+
+  it('emite receita direto do atendimento com o médico da consulta', async () => {
+    obterPaciente.mockResolvedValue(COM_CONSULTA());
+    criarReceita.mockResolvedValue(RECEITA);
+    renderizar('/pacientes/p1?agendamento=ag1');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Emitir receita/ }));
+
+    const modal = within((await screen.findByRole('heading', { name: 'Nova receita' })).closest('form'));
+    await waitFor(() => expect(modal.getByLabelText('Médico')).toHaveValue('0'));
+    await userEvent.type(modal.getByLabelText('Medicamento 1'), 'Dipirona 500mg');
+    await userEvent.type(modal.getByLabelText('Posologia 1'), '1 cp a cada 6 horas');
+    await userEvent.click(modal.getByRole('button', { name: 'Emitir receita' }));
+
+    expect(criarReceita).toHaveBeenCalledWith(
+      expect.objectContaining({ pacienteId: 'p1', anotacaoId: null, medico: 'Dr. Ricardo' })
+    );
+  });
+
+  it('abrindo o paciente sem passar pela agenda não mostra os botões do atendimento', async () => {
+    obterPaciente.mockResolvedValue(resposta());
+    renderizar();
+
+    await screen.findByText('Linha do tempo — interações');
+    expect(screen.queryByRole('button', { name: /Emitir atestado/ })).not.toBeInTheDocument();
+  });
+});
