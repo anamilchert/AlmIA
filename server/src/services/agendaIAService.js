@@ -1,5 +1,7 @@
 const Agendamento = require('../models/Agendamento');
 const ClinicConfig = require('../models/ClinicConfig');
+const Paciente = require('../models/Paciente');
+const interpretarData = require('../utils/interpretarData');
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const PASSO_MINUTOS = 30;
@@ -62,6 +64,10 @@ const ferramentas = [
           nome_completo: {
             type: 'string',
             description: 'Nome completo do paciente. Obrigatório somente quando o paciente ainda não é cadastrado'
+          },
+          data_nascimento: {
+            type: 'string',
+            description: 'Data de nascimento do paciente no formato dd/mm/aaaa. Obrigatória somente quando o paciente ainda não é cadastrado'
           }
         },
         required: ['data', 'hora']
@@ -291,6 +297,16 @@ async function agendar(ownerId, contato, params) {
   const nome = contato.pacienteId ? contato.nome : String(params.nome_completo || '').trim();
   if (!nome) return { erro: 'Informe o nome completo do paciente para agendar.' };
 
+  let nascimento = null;
+  if (!contato.pacienteId) {
+    nascimento = interpretarData(String(params.data_nascimento || ''));
+    if (!nascimento) {
+      return {
+        erro: 'Peça a data de nascimento do paciente (dd/mm/aaaa) para concluir o cadastro e agendar.'
+      };
+    }
+  }
+
   if (contato.telefone) {
     const duplicado = await Agendamento.findOne({
       ownerId,
@@ -301,10 +317,34 @@ async function agendar(ownerId, contato, params) {
     if (duplicado) return { erro: 'O paciente já tem um agendamento nesse horário.' };
   }
 
+  let pacienteId = contato.pacienteId || null;
+  let nomeAgendamento = nome;
+  if (!pacienteId) {
+    const nomeSeguro = nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const existente = await Paciente.findOne({
+      ownerId,
+      nome: { $regex: `^${nomeSeguro}$`, $options: 'i' }
+    });
+    const paciente =
+      existente ||
+      (await Paciente.create({
+        ownerId,
+        nome,
+        telefone: contato.telefone || '',
+        dataNascimento: nascimento,
+        consultas: [],
+        conversasResumo: []
+      }));
+    pacienteId = paciente._id;
+    nomeAgendamento = paciente.nome;
+    contato.pacienteId = paciente._id;
+    contato.nome = paciente.nome;
+  }
+
   await Agendamento.create({
     ownerId,
-    pacienteId: contato.pacienteId || null,
-    nome,
+    pacienteId,
+    nome: nomeAgendamento,
     telefone: contato.telefone || '',
     especialidade,
     medico,
