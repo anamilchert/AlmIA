@@ -8,8 +8,9 @@ export async function listarPacientes() {
   return res.json();
 }
 
-export async function obterPaciente(id) {
-  const res = await authFetch(`${API_URL}/${id}`);
+export async function obterPaciente(id, agendamentoId) {
+  const sufixo = agendamentoId ? `?agendamento=${encodeURIComponent(agendamentoId)}` : '';
+  const res = await authFetch(`${API_URL}/${id}${sufixo}`);
   if (!res.ok) throw new Error('Erro ao buscar paciente');
   return res.json();
 }
