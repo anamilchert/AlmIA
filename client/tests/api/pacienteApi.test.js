@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
-  listarPacientes, obterPaciente, criarPaciente, removerPaciente,
+  listarPacientes, obterPaciente, criarPaciente, atualizarPaciente, removerPaciente,
 } from '../../src/api/pacienteApi';
 
 const fetchMock = vi.fn();
@@ -16,6 +16,7 @@ const casos = [
   ['listarPacientes', () => listarPacientes(), '/api/pacientes', undefined, 'Erro ao listar pacientes'],
   ['obterPaciente', () => obterPaciente('3'), '/api/pacientes/3', undefined, 'Erro ao buscar paciente'],
   ['criarPaciente', () => criarPaciente({ nome: 'Maria' }), '/api/pacientes', 'POST', 'Erro ao cadastrar paciente'],
+  ['atualizarPaciente', () => atualizarPaciente('3', { endereco: { rua: 'Rua A' } }), '/api/pacientes/3', 'PATCH', 'Erro ao atualizar paciente'],
   ['removerPaciente', () => removerPaciente('3'), '/api/pacientes/3', 'DELETE', 'Erro ao excluir paciente'],
 ];
 
