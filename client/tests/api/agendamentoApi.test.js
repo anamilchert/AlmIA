@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
-  listarAgendamentos, criarAgendamento, atualizarStatus, removerAgendamento,
+  listarAgendamentos, criarAgendamento, atualizarStatus, removerAgendamento, obterPacienteDoAgendamento,
 } from '../../src/api/agendamentoApi';
 
 const fetchMock = vi.fn();
@@ -16,6 +16,7 @@ const casos = [
   ['listarAgendamentos', () => listarAgendamentos(), '/api/agendamentos', undefined, 'Erro ao listar agendamentos'],
   ['criarAgendamento', () => criarAgendamento({ nome: 'Maria' }), '/api/agendamentos', 'POST', 'Erro ao criar agendamento'],
   ['atualizarStatus', () => atualizarStatus('5', 'confirmado'), '/api/agendamentos/5/status', 'PATCH', 'Erro ao atualizar agendamento'],
+  ['obterPacienteDoAgendamento', () => obterPacienteDoAgendamento('5'), '/api/agendamentos/5/paciente', undefined, 'Erro ao abrir o paciente'],
   ['removerAgendamento', () => removerAgendamento('5'), '/api/agendamentos/5', 'DELETE', 'Erro ao excluir agendamento'],
 ];
 

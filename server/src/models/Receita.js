@@ -18,6 +18,7 @@ const receitaSchema = new mongoose.Schema(
     ownerId: { type: String, required: true },
 
     pacienteId: { type: mongoose.Schema.Types.ObjectId, ref: 'Paciente', required: true },
+    anotacaoId: { type: mongoose.Schema.Types.ObjectId, ref: 'Anotacao', default: null },
     pacienteNome: { type: String, required: true, trim: true },
     pacienteEndereco: { type: enderecoSchema, default: () => ({}) },
 

@@ -3,16 +3,21 @@ jest.mock('../../src/models/Agendamento', () => ({
   create: jest.fn(),
   findOneAndUpdate: jest.fn(),
   findOneAndDelete: jest.fn(),
+  findOne: jest.fn(),
 }));
 
+jest.mock('../../src/models/Paciente', () => ({ findOne: jest.fn(), create: jest.fn() }));
+jest.mock('../../src/controllers/pacienteController', () => ({ buscarPacientePorTelefone: jest.fn() }));
 jest.mock('../../src/services/finalizarAgendamentos', () => ({
   finalizarAgendamentosVencidos: jest.fn(),
 }));
 const { finalizarAgendamentosVencidos } = require('../../src/services/finalizarAgendamentos');
 
 const Agendamento = require('../../src/models/Agendamento');
+const Paciente = require('../../src/models/Paciente');
+const { buscarPacientePorTelefone } = require('../../src/controllers/pacienteController');
 const {
-  listarAgendamentos, criarAgendamento, atualizarStatus, removerAgendamento
+  listarAgendamentos, criarAgendamento, atualizarStatus, removerAgendamento, obterPacienteDoAgendamento
 } = require('../../src/controllers/agendamentoController');
 
 function criarRes() {
@@ -142,6 +147,61 @@ describe('removerAgendamento', () => {
     Agendamento.findOneAndDelete.mockRejectedValue(new Error('falha'));
     const res = criarRes();
     await removerAgendamento({ params: { id: '1' } }, res);
+    expect(res.status).toHaveBeenCalledWith(500);
+  });
+});
+
+describe('obterPacienteDoAgendamento', () => {
+  const req = { params: { id: 'ag1' }, ownerId: 'o1' };
+
+  it('devolve 404 quando o agendamento não existe', async () => {
+    Agendamento.findOne.mockResolvedValue(null);
+    const res = criarRes();
+    await obterPacienteDoAgendamento(req, res);
+    expect(Agendamento.findOne).toHaveBeenCalledWith({ _id: 'ag1', ownerId: 'o1' });
+    expect(res.status).toHaveBeenCalledWith(404);
+  });
+
+  it('usa o paciente já ligado ao agendamento', async () => {
+    const ag = { pacienteId: 'p1', nome: 'Ana', save: jest.fn() };
+    Agendamento.findOne.mockResolvedValue(ag);
+    Paciente.findOne.mockResolvedValue({ _id: 'p1' });
+    const res = criarRes();
+    await obterPacienteDoAgendamento(req, res);
+    expect(Paciente.findOne).toHaveBeenCalledWith({ _id: 'p1', ownerId: 'o1' });
+    expect(res.json).toHaveBeenCalledWith({ pacienteId: 'p1' });
+    expect(ag.save).not.toHaveBeenCalled();
+    expect(Paciente.create).not.toHaveBeenCalled();
+  });
+
+  it('acha o paciente pelo telefone e liga ao agendamento', async () => {
+    const ag = { pacienteId: null, nome: 'Ana', telefone: '5547999999999', save: jest.fn() };
+    Agendamento.findOne.mockResolvedValue(ag);
+    buscarPacientePorTelefone.mockResolvedValue({ _id: 'p2' });
+    const res = criarRes();
+    await obterPacienteDoAgendamento(req, res);
+    expect(buscarPacientePorTelefone).toHaveBeenCalledWith('5547999999999', 'o1');
+    expect(ag.pacienteId).toBe('p2');
+    expect(ag.save).toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith({ pacienteId: 'p2' });
+  });
+
+  it('cadastra o paciente quando não existe', async () => {
+    const ag = { pacienteId: null, nome: 'Ana Nova', telefone: '', save: jest.fn() };
+    Agendamento.findOne.mockResolvedValue(ag);
+    Paciente.create.mockResolvedValue({ _id: 'p3' });
+    const res = criarRes();
+    await obterPacienteDoAgendamento(req, res);
+    expect(buscarPacientePorTelefone).not.toHaveBeenCalled();
+    expect(Paciente.create).toHaveBeenCalledWith({ ownerId: 'o1', nome: 'Ana Nova', telefone: '', consultas: [] });
+    expect(ag.pacienteId).toBe('p3');
+    expect(res.json).toHaveBeenCalledWith({ pacienteId: 'p3' });
+  });
+
+  it('responde 500 se o banco falhar', async () => {
+    Agendamento.findOne.mockRejectedValue(new Error('banco'));
+    const res = criarRes();
+    await obterPacienteDoAgendamento(req, res);
     expect(res.status).toHaveBeenCalledWith(500);
   });
 });

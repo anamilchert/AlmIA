@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Plus, Bot, Check, X, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Bot, Check, X, ChevronLeft, ChevronRight, Trash2, Stethoscope } from 'lucide-react';
 import {
-  listarAgendamentos, atualizarStatus, removerAgendamento
+  listarAgendamentos, atualizarStatus, removerAgendamento, obterPacienteDoAgendamento
 } from '../../api/agendamentoApi';
+import { getClinicConfig } from '../../api/clinicConfigApi';
+import { useAuth } from '../../context/AuthContext';
 import ModalAgendamento from './ModalAgendamento';
 import './Agendamentos.css';
 
@@ -21,6 +24,24 @@ const FILTROS = [
 ];
 
 const DIAS_SEMANA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+const NOMES_DIA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+function fimDoExpediente(data, horarios) {
+  const d = new Date(data);
+  const fim = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
+  const dia = horarios.find((h) => h.dia === NOMES_DIA[d.getDay()]);
+  if (!dia?.ativo || !/^\d{2}:\d{2}$/.test(dia.fechamento || '')) return fim;
+  const [hora, minuto] = dia.fechamento.split(':').map(Number);
+  fim.setHours(hora, minuto, 0, 0);
+  return fim;
+}
+
+function podeAtender(agendamento, horarios) {
+  if (agendamento.status === 'cancelado') return false;
+  const consulta = new Date(agendamento.data);
+  const limite = fimDoExpediente(consulta, horarios);
+  return new Date() <= (limite > consulta ? limite : consulta);
+}
 
 function pad(n) {
   return String(n).padStart(2, '0');
@@ -119,6 +140,9 @@ function Calendario({ mes, setMes, agendamentos, diaSelecionado, setDiaSeleciona
 }
 
 export default function Agendamentos() {
+  const navigate = useNavigate();
+  const { usuario } = useAuth();
+  const ehGestor = usuario?.papel === 'gestor';
   const [agendamentos, setAgendamentos] = useState([]);
   const [filtro, setFiltro] = useState('todos');
   const [carregando, setCarregando] = useState(true);
@@ -130,6 +154,7 @@ export default function Agendamentos() {
   });
   const [diaSelecionado, setDiaSelecionado] = useState(null);
   const [excluindoId, setExcluindoId] = useState(null);
+  const [horarios, setHorarios] = useState([]);
 
   function carregar() {
     setCarregando(true);
@@ -141,12 +166,25 @@ export default function Agendamentos() {
 
   useEffect(() => {
     carregar();
+    getClinicConfig()
+      .then((config) => setHorarios(config?.horarios ?? []))
+      .catch(() => setHorarios([]));
   }, []);
 
   async function mudarStatus(id, status) {
     try {
       const atualizado = await atualizarStatus(id, status);
       setAgendamentos((lista) => lista.map((a) => (a._id === id ? atualizado : a)));
+    } catch (err) {
+      setErro(err.message);
+    }
+  }
+
+  async function atender(agendamento) {
+    setErro(null);
+    try {
+      const { pacienteId } = await obterPacienteDoAgendamento(agendamento._id);
+      navigate(`/pacientes/${pacienteId}?agendamento=${agendamento._id}`);
     } catch (err) {
       setErro(err.message);
     }
@@ -250,6 +288,13 @@ export default function Agendamentos() {
                                    <span className={`agenda-status status-${a.status}`}>
                     {STATUS_LABEL[a.status] || a.status}
                   </span>
+
+                  {ehGestor && podeAtender(a, horarios) && (
+                    <button className="agenda-atender" onClick={() => atender(a)}
+                      aria-label={`Atender ${a.nome}`}>
+                      <Stethoscope size={14} /> Atender
+                    </button>
+                  )}
 
                   {a.status === 'pendente' && (
                     <div className="agenda-acoes">

@@ -1,4 +1,6 @@
 const Agendamento = require('../models/Agendamento');
+const Paciente = require('../models/Paciente');
+const { buscarPacientePorTelefone } = require('./pacienteController');
   const { finalizarAgendamentosVencidos } = require('../services/finalizarAgendamentos');
 
 const STATUS_VALIDOS = ['pendente', 'confirmado', 'cancelado', 'concluido', 'nao_compareceu'];
@@ -73,4 +75,44 @@ async function removerAgendamento(req, res) {
   }
 }
 
-module.exports = { listarAgendamentos, criarAgendamento, atualizarStatus, removerAgendamento };
+async function obterPacienteDoAgendamento(req, res) {
+  try {
+    const agendamento = await Agendamento.findOne({ _id: req.params.id, ownerId: req.ownerId });
+    if (!agendamento) {
+      return res.status(404).json({ erro: 'Agendamento não encontrado.' });
+    }
+
+    let paciente = null;
+    if (agendamento.pacienteId) {
+      paciente = await Paciente.findOne({ _id: agendamento.pacienteId, ownerId: req.ownerId });
+    }
+    if (!paciente && agendamento.telefone) {
+      paciente = await buscarPacientePorTelefone(agendamento.telefone, req.ownerId);
+    }
+    if (!paciente) {
+      paciente = await Paciente.create({
+        ownerId: req.ownerId,
+        nome: agendamento.nome,
+        telefone: agendamento.telefone || '',
+        consultas: []
+      });
+    }
+
+    if (String(agendamento.pacienteId) !== String(paciente._id)) {
+      agendamento.pacienteId = paciente._id;
+      await agendamento.save();
+    }
+
+    res.json({ pacienteId: paciente._id });
+  } catch (err) {
+    res.status(500).json({ erro: 'Erro ao abrir o paciente do agendamento.' });
+  }
+}
+
+module.exports = {
+  listarAgendamentos,
+  criarAgendamento,
+  atualizarStatus,
+  removerAgendamento,
+  obterPacienteDoAgendamento
+};

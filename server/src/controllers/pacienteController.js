@@ -2,6 +2,8 @@ const Paciente = require('../models/Paciente');
 const buildTimelinePaciente = require('../utils/buildTimelinePaciente');
 const XLSX = require('xlsx');
 const Conversa = require('../models/Conversa');
+const Anotacao = require('../models/Anotacao');
+const Receita = require('../models/Receita');
 const { normalizarEndereco } = require('../utils/endereco');
 
 async function listarPacientes(req, res) {
@@ -25,9 +27,15 @@ async function obterPaciente(req, res) {
       return res.status(404).json({ erro: 'Paciente não encontrado.' });
     }
 
+    const filtro = { ownerId: req.ownerId, pacienteId: paciente._id };
+    const [anotacoes, receitas] = await Promise.all([
+      req.papel === 'gestor' ? Anotacao.find(filtro).lean() : [],
+      Receita.find(filtro).lean()
+    ]);
+
     res.json({
       paciente,
-      timeline: buildTimelinePaciente(paciente),
+      timeline: buildTimelinePaciente(paciente, { anotacoes, receitas }),
       stats: {
         consultas: paciente.consultas.length,
         conversas: paciente.conversasResumo.length,

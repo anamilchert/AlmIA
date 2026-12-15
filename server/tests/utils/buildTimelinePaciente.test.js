@@ -58,4 +58,62 @@ describe('buildTimelinePaciente', () => {
     const datas = buildTimelinePaciente(paciente).map((e) => e.data);
     expect(datas).toEqual(['2026-05-26', '2025-03-10', '2024-03-15']);
   });
+
+  describe('anotações e receitas', () => {
+    const anotacao = {
+      _id: 'a1', texto: 'Dor no joelho há 2 semanas.', criadaEm: '2026-12-10T15:30:00.000Z',
+      autorNome: 'Dr. Ricardo', autorId: 'u1', medico: 'Dr. Ricardo', especialidade: 'Ortopedia',
+      consultaEm: '2026-12-10T15:00:00.000Z', editadaEm: null,
+    };
+    const receitaLigada = {
+      _id: 'r1', anotacaoId: 'a1', tipo: 'simples', status: 'emitida', emitidaEm: '2026-12-10T15:40:00.000Z',
+      itens: [{ medicamento: 'Dipirona 500mg', posologia: '1 cp' }],
+    };
+    const receitaSolta = {
+      _id: 'r2', anotacaoId: null, tipo: 'controle_especial', status: 'cancelada', emitidaEm: '2026-12-11T10:00:00.000Z',
+      itens: [{ medicamento: 'Clonazepam 2mg', posologia: '1 cp' }, { medicamento: 'Outro', posologia: '1 cp' }],
+    };
+
+    it('inclui a anotação com a data automática e o contexto da consulta', () => {
+      const evento = buildTimelinePaciente(base, { anotacoes: [anotacao] }).find((e) => e.tipo === 'anotacao');
+      expect(evento).toMatchObject({
+        id: 'a1',
+        titulo: 'Anotação da consulta',
+        data: '2026-12-10T15:30:00.000Z',
+        detalhe: 'Dor no joelho há 2 semanas.',
+        autor: 'Dr. Ricardo',
+        autorId: 'u1',
+        medico: 'Dr. Ricardo',
+        especialidade: 'Ortopedia',
+        receitas: [],
+      });
+    });
+
+    it('agrupa as receitas ligadas dentro da anotação, sem duplicar na linha do tempo', () => {
+      const timeline = buildTimelinePaciente(base, { anotacoes: [anotacao], receitas: [receitaLigada] });
+      expect(timeline.find((e) => e.tipo === 'anotacao').receitas).toEqual([receitaLigada]);
+      expect(timeline.filter((e) => e.tipo === 'receita')).toHaveLength(0);
+    });
+
+    it('mostra a receita sem anotação como evento próprio', () => {
+      const evento = buildTimelinePaciente(base, { receitas: [receitaSolta] }).find((e) => e.tipo === 'receita');
+      expect(evento).toMatchObject({
+        id: 'r2',
+        titulo: 'Receita de controle especial',
+        detalhe: 'Clonazepam 2mg, Outro',
+        tags: ['cancelada'],
+        receita: receitaSolta,
+      });
+    });
+
+    it('receita ligada a uma anotação que não aparece vira evento próprio', () => {
+      const timeline = buildTimelinePaciente(base, { receitas: [receitaLigada] });
+      expect(timeline.filter((e) => e.tipo === 'receita')).toHaveLength(1);
+    });
+
+    it('ordena tudo do mais recente para o mais antigo', () => {
+      const timeline = buildTimelinePaciente(base, { anotacoes: [anotacao], receitas: [receitaSolta] });
+      expect(timeline.map((e) => e.tipo)).toEqual(['receita', 'anotacao', 'cadastro']);
+    });
+  });
 });

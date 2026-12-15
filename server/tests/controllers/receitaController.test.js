@@ -8,8 +8,13 @@ jest.mock('../../src/models/Paciente', () => ({
   findOne: jest.fn(),
 }));
 
+jest.mock('../../src/models/Anotacao', () => ({
+  findOne: jest.fn(),
+}));
+
 const Receita = require('../../src/models/Receita');
 const Paciente = require('../../src/models/Paciente');
+const Anotacao = require('../../src/models/Anotacao');
 const {
   listarReceitas, criarReceita, cancelarReceita, validarReceita, limparItens
 } = require('../../src/controllers/receitaController');
@@ -138,6 +143,34 @@ describe('listarReceitas', () => {
     const res = criarRes();
     await listarReceitas({ query: {}, ownerId: 'o1' }, res);
     expect(res.status).toHaveBeenCalledWith(500);
+  });
+});
+
+describe('criarReceita com anotação', () => {
+  it('liga a receita à anotação da consulta do mesmo paciente', async () => {
+    Paciente.findOne.mockResolvedValue({ _id: 'p1', nome: 'Ana' });
+    Anotacao.findOne.mockResolvedValue({ _id: 'a1' });
+    Receita.create.mockImplementation(async (dados) => dados);
+    await criarReceita({ body: corpoSimples({ anotacaoId: 'a1' }), ownerId: 'o1', usuarioId: 'u1' }, criarRes());
+    expect(Anotacao.findOne).toHaveBeenCalledWith({ _id: 'a1', ownerId: 'o1', pacienteId: 'p1' });
+    expect(Receita.create.mock.calls[0][0].anotacaoId).toBe('a1');
+  });
+
+  it('devolve 404 quando a anotação não é daquele paciente', async () => {
+    Paciente.findOne.mockResolvedValue({ _id: 'p1', nome: 'Ana' });
+    Anotacao.findOne.mockResolvedValue(null);
+    const res = criarRes();
+    await criarReceita({ body: corpoSimples({ anotacaoId: 'a9' }), ownerId: 'o1' }, res);
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(Receita.create).not.toHaveBeenCalled();
+  });
+
+  it('sem anotação grava anotacaoId nulo', async () => {
+    Paciente.findOne.mockResolvedValue({ _id: 'p1', nome: 'Ana' });
+    Receita.create.mockImplementation(async (dados) => dados);
+    await criarReceita({ body: corpoSimples(), ownerId: 'o1' }, criarRes());
+    expect(Anotacao.findOne).not.toHaveBeenCalled();
+    expect(Receita.create.mock.calls[0][0].anotacaoId).toBeNull();
   });
 });
 

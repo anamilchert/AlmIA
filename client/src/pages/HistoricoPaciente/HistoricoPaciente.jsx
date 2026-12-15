@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Calendar, Phone, Mail, MapPin, IdCard, Building2,
   FileCheck, CalendarCheck, UserPlus, UserCheck, Stethoscope, MessagesSquare,
-  CalendarX, XCircle, Pencil
+  CalendarX, XCircle, Pencil, NotebookPen, Plus, FileText
 } from 'lucide-react';
 import { obterPaciente } from '../../api/pacienteApi';
 import { enderecoVazio, linhasEndereco } from '../../utils/endereco';
 import ModalEditarPaciente from './ModalEditarPaciente';
+import NovaAnotacao from './NovaAnotacao';
+import AnotacaoCard from './AnotacaoCard';
+import ModalReceita from '../Receituario/ModalReceita';
+import VisualizarReceita from '../Receituario/VisualizarReceita';
+import { criarAnotacao, atualizarAnotacao, removerAnotacao } from '../../api/anotacaoApi';
+import { useAuth } from '../../context/AuthContext';
 import './HistoricoPaciente.css';
 
 const ICONE_EVENTO = {
@@ -18,7 +24,9 @@ const ICONE_EVENTO = {
   consulta_nao_compareceu: <XCircle size={14} />,
   consulta_cancelada: <XCircle size={14} />,
   conversa_ia: <MessagesSquare size={14} />,
-  conversa_humano: <UserCheck size={14} />
+  conversa_humano: <UserCheck size={14} />,
+  anotacao: <NotebookPen size={14} />,
+  receita: <FileText size={14} />
 };
 
 const COR_EVENTO = {
@@ -29,7 +37,9 @@ const COR_EVENTO = {
   consulta_nao_compareceu: 'gray',
   consulta_cancelada: 'red',
   conversa_ia: 'green',
-  conversa_humano: 'amber'
+  conversa_humano: 'amber',
+  anotacao: 'blue',
+  receita: 'green'
 };
 
 function calcularIdade(dataNascimento) {
@@ -62,9 +72,15 @@ export default function HistoricoPaciente() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [dados, setDados] = useState(null);
-  const [aba, setAba] = useState('timeline');
   const [carregando, setCarregando] = useState(true);
   const [editando, setEditando] = useState(false);
+  const [searchParams] = useSearchParams();
+  const agendamentoId = searchParams.get('agendamento');
+  const { usuario } = useAuth();
+  const ehGestor = usuario?.papel === 'gestor';
+  const [criandoAnotacao, setCriandoAnotacao] = useState(Boolean(agendamentoId) && ehGestor);
+  const [receitaPara, setReceitaPara] = useState(null);
+  const [receitaAberta, setReceitaAberta] = useState(null);
 
   useEffect(() => {
     setCarregando(true);
@@ -73,6 +89,32 @@ export default function HistoricoPaciente() {
       .catch(() => setDados(null))
       .finally(() => setCarregando(false));
   }, [id]);
+
+  function recarregar() {
+    return obterPaciente(id).then(setDados);
+  }
+
+  async function salvarAnotacao(texto) {
+    await criarAnotacao({ pacienteId: id, agendamentoId: agendamentoId || undefined, texto });
+    await recarregar();
+    setCriandoAnotacao(false);
+  }
+
+  async function editarAnotacao(anotacaoId, texto) {
+    await atualizarAnotacao(anotacaoId, texto);
+    await recarregar();
+  }
+
+  async function excluirAnotacao(anotacaoId) {
+    await removerAnotacao(anotacaoId);
+    await recarregar();
+  }
+
+  async function aoEmitirReceita(nova) {
+    setReceitaPara(null);
+    await recarregar().catch(() => null);
+    setReceitaAberta(nova);
+  }
 
   if (carregando) return <div className="historico-loading">Carregando...</div>;
   if (!dados) return <div className="historico-loading">Paciente não encontrado.</div>;
@@ -164,65 +206,88 @@ export default function HistoricoPaciente() {
 
         {/* CONTEÚDO */}
         <main className="historico-main">
-          <div className="tabs">
-            <div className={`tab ${aba === 'timeline' ? 'on' : ''}`} onClick={() => setAba('timeline')}>Linha do tempo</div>
-            <div className={`tab ${aba === 'agendamentos' ? 'on' : ''}`} onClick={() => setAba('agendamentos')}>Agendamentos</div>
-          </div>
-
-          {aba === 'timeline' && (
-            <div className="sec-card">
-              <div className="sec-head">
-                <span className="sec-title">Linha do tempo — interações</span>
-                <span className="sec-count">{timeline.length} eventos</span>
-              </div>
-              <div className="timeline">
-                {timeline.map((ev, i) => (
-                  <div className="tl-item" key={i}>
-                    <div className="tl-left">
-                      <div className={`tl-dot tl-${COR_EVENTO[ev.tipo]}`}>{ICONE_EVENTO[ev.tipo]}</div>
-                      {i < timeline.length - 1 && <div className="tl-line" />}
-                    </div>
-                    <div className="tl-body">
-                      <div className="tl-header">
-                        <span className="tl-titulo">{ev.titulo}</span>
-                        <span className="tl-data">{new Date(ev.data).toLocaleString('pt-BR')}</span>
-                      </div>
-                      {ev.detalhe && <div className="tl-detalhe">{ev.detalhe}</div>}
-                      {ev.tags?.length > 0 && (
-                        <div className="tl-tags">
-                          {ev.tags.map((t, j) => <span className="tl-tag" key={j}>{t}</span>)}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
+          {agendamentoId && ehGestor && (
+            <div className="an-banner">
+              Você abriu este paciente pela agenda. As anotações novas ficam ligadas a essa consulta.
             </div>
           )}
 
-          {aba === 'agendamentos' && (
-            <div className="sec-card">
-              <div className="sec-head">
-                <span className="sec-title">Agendamentos</span>
-                <span className="sec-count">{paciente.consultas.length} registros</span>
-              </div>
-              <table className="conv-table">
-                <thead>
-                  <tr><th>Data</th><th>Especialidade</th><th>Médico</th><th>Status</th><th>Convênio</th></tr>
-                </thead>
-                <tbody>
-                  {paciente.consultas.map((c, i) => (
-                    <tr key={i}>
-                      <td>{new Date(c.data).toLocaleString('pt-BR')}</td>
-                      <td>{c.especialidade}</td>
-                      <td>{c.medico || '—'}</td>
-                      <td><span className={`status-pill status-${c.status}`}>{c.status.replace('_', ' ')}</span></td>
-                      <td>{c.convenio || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <div className="sec-card">
+            <div className="sec-head">
+              <span className="sec-title">Linha do tempo — interações</span>
+              <span className="sec-head-dir">
+                <span className="sec-count">{timeline.length} eventos</span>
+                {ehGestor && !criandoAnotacao && (
+                  <button type="button" className="an-nova-btn" onClick={() => setCriandoAnotacao(true)}>
+                    <Plus size={14} /> Nova anotação
+                  </button>
+                )}
+              </span>
             </div>
+
+            {criandoAnotacao && (
+              <NovaAnotacao
+                doAgendamento={Boolean(agendamentoId)}
+                onSalvar={salvarAnotacao}
+                onCancelar={() => setCriandoAnotacao(false)}
+              />
+            )}
+
+            <div className="timeline">
+              {timeline.map((ev, i) => (
+                <div className="tl-item" key={ev.id || i}>
+                  <div className="tl-left">
+                    <div className={`tl-dot tl-${COR_EVENTO[ev.tipo]}`}>{ICONE_EVENTO[ev.tipo]}</div>
+                    {i < timeline.length - 1 && <div className="tl-line" />}
+                  </div>
+                  <div className="tl-body">
+                    <div className="tl-header">
+                      <span className="tl-titulo">{ev.titulo}</span>
+                      <span className="tl-data">{new Date(ev.data).toLocaleString('pt-BR')}</span>
+                    </div>
+
+                    {ev.tipo === 'anotacao' ? (
+                      <AnotacaoCard
+                        evento={ev}
+                        ehGestor={ehGestor}
+                        ehAutor={String(ev.autorId) === String(usuario?.id)}
+                        onEditar={editarAnotacao}
+                        onExcluir={excluirAnotacao}
+                        onAdicionarReceita={(anotacao) => setReceitaPara(anotacao)}
+                        onVerReceita={setReceitaAberta}
+                      />
+                    ) : (
+                      <>
+                        {ev.detalhe && <div className="tl-detalhe">{ev.detalhe}</div>}
+                        {ev.tags?.length > 0 && (
+                          <div className="tl-tags">
+                            {ev.tags.map((t, j) => <span className="tl-tag" key={j}>{t}</span>)}
+                          </div>
+                        )}
+                        {ev.tipo === 'receita' && (
+                          <button type="button" className="an-link" onClick={() => setReceitaAberta(ev.receita)}>
+                            <FileText size={13} /> Ver receita
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {receitaPara && (
+            <ModalReceita
+              pacienteInicial={paciente}
+              anotacaoId={receitaPara.id}
+              medicoInicial={receitaPara.medico}
+              onFechar={() => setReceitaPara(null)}
+              onSalvo={aoEmitirReceita}
+            />
+          )}
+          {receitaAberta && (
+            <VisualizarReceita receita={receitaAberta} onFechar={() => setReceitaAberta(null)} />
           )}
         </main>
       </div>
