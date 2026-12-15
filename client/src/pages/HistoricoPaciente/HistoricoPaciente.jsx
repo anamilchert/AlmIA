@@ -3,7 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Calendar, Phone, Mail, MapPin, IdCard, Building2,
   FileCheck, CalendarCheck, UserPlus, UserCheck, Stethoscope, MessagesSquare,
-  CalendarX, XCircle, Pencil, NotebookPen, Plus, FileText, FileCheck
+  CalendarX, XCircle, Pencil, NotebookPen, Plus, FileText
 } from 'lucide-react';
 import { obterPaciente } from '../../api/pacienteApi';
 import { enderecoVazio, linhasEndereco } from '../../utils/endereco';
