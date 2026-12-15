@@ -1,5 +1,6 @@
 const Receita = require('../models/Receita');
 const Paciente = require('../models/Paciente');
+const Anotacao = require('../models/Anotacao');
 const { normalizarEndereco, enderecoCompleto } = require('../utils/endereco');
 
 const TIPOS = ['simples', 'controle_especial'];
@@ -57,7 +58,7 @@ async function listarReceitas(req, res) {
 
 async function criarReceita(req, res) {
   try {
-    const { pacienteId, tipo, medico, crm, pacienteEndereco, observacoes } = req.body;
+    const { pacienteId, anotacaoId, tipo, medico, crm, pacienteEndereco, observacoes } = req.body;
     const itens = limparItens(req.body.itens);
 
     if (!pacienteId) return res.status(400).json({ erro: 'Escolha o paciente.' });
@@ -68,10 +69,20 @@ async function criarReceita(req, res) {
     const paciente = await Paciente.findOne({ _id: pacienteId, ownerId: req.ownerId });
     if (!paciente) return res.status(404).json({ erro: 'Paciente não encontrado.' });
 
+    if (anotacaoId) {
+      const anotacao = await Anotacao.findOne({
+        _id: anotacaoId,
+        ownerId: req.ownerId,
+        pacienteId: paciente._id,
+      });
+      if (!anotacao) return res.status(404).json({ erro: 'Anotação não encontrada.' });
+    }
+
     const emitidaEm = new Date();
     const nova = await Receita.create({
       ownerId: req.ownerId,
       pacienteId: paciente._id,
+      anotacaoId: anotacaoId || null,
       pacienteNome: paciente.nome,
       pacienteEndereco: normalizarEndereco(pacienteEndereco),
       tipo,
