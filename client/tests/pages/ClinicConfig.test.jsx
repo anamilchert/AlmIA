@@ -72,6 +72,22 @@ describe('ClinicConfig', () => {
     expect(screen.getByLabelText('Valor da consulta de Dr. Paulo')).toHaveValue(300);
   });
 
+  it('adiciona um médico com CRM e permite editar o CRM depois', async () => {
+    render(<ClinicConfig />);
+    await screen.findByText('Configurações da clínica');
+    await abrirSecao('Especialidades e médicos');
+
+    await userEvent.type(screen.getByPlaceholderText('Nome do médico...'), 'Dr. Paulo');
+    await userEvent.type(screen.getAllByPlaceholderText('CRM/UF 00000').at(-1), 'CRM/SC 555');
+    await userEvent.click(screen.getAllByRole('button', { name: /Adicionar/ })[1]);
+
+    const campo = screen.getByLabelText('CRM de Dr. Paulo');
+    expect(campo).toHaveValue('CRM/SC 555');
+
+    fireEvent.change(campo, { target: { value: 'CRM/SC 777' } });
+    expect(screen.getByLabelText('CRM de Dr. Paulo')).toHaveValue('CRM/SC 777');
+  });
+
   it('adiciona um médico sem valor quando o campo fica vazio', async () => {
     render(<ClinicConfig />);
     await screen.findByText('Configurações da clínica');
