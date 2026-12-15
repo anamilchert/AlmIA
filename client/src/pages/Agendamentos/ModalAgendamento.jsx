@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { X, Search, UserPlus } from 'lucide-react';
 import { listarPacientes, criarPaciente } from '../../api/pacienteApi';
+import EnderecoFields from '../../Components/EnderecoFields/EnderecoFields';
+import { ENDERECO_VAZIO, enderecoVazio, normalizarEndereco } from '../../utils/endereco';
 import { criarAgendamento } from '../../api/agendamentoApi';
 import { getClinicConfig } from '../../api/clinicConfigApi';
 import './ModalAgendamento.css';
@@ -46,7 +48,7 @@ function horaDe(data) {
 
 function CadastroPaciente({ nomeInicial, onCadastrado, onFechar }) {
   const [form, setForm] = useState({
-    nome: nomeInicial || '', telefone: '', dataNascimento: '', email: '', endereco: ''
+    nome: nomeInicial || '', telefone: '', dataNascimento: '', email: '', endereco: ENDERECO_VAZIO
   });
   const [erro, setErro] = useState(null);
   const [salvando, setSalvando] = useState(false);
@@ -68,8 +70,8 @@ function CadastroPaciente({ nomeInicial, onCadastrado, onFechar }) {
         nome: form.nome.trim(),
         telefone: form.telefone.trim(),
         email: form.email.trim(),
-        endereco: form.endereco.trim()
       };
+      if (!enderecoVazio(form.endereco)) dados.endereco = normalizarEndereco(form.endereco);
       if (form.dataNascimento) dados.dataNascimento = form.dataNascimento;
       const novo = await criarPaciente(dados);
       onCadastrado(novo);
@@ -109,11 +111,11 @@ function CadastroPaciente({ nomeInicial, onCadastrado, onFechar }) {
               <input type="email" value={form.email} onChange={(e) => mudar('email', e.target.value)} />
             </label>
           </div>
-          <label className="mdl-campo">
+          <div className="mdl-campo">
             <span>Endereço</span>
-            <input value={form.endereco} onChange={(e) => mudar('endereco', e.target.value)}
-              placeholder="Rua, número, bairro, cidade" maxLength={300} />
-          </label>
+            <EnderecoFields idPrefix="cad-end" value={form.endereco}
+              onChange={(endereco) => mudar('endereco', endereco)} />
+          </div>
           {erro && <div className="mdl-erro">{erro}</div>}
         </div>
         <div className="mdl-rodape">
