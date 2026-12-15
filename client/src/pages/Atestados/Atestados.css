@@ -1,0 +1,11 @@
+.ate-tipos { display: flex; gap: 8px; }
+.ate-tag-afastamento { background: var(--blue-50); color: var(--blue-700); }
+.ate-tag-comparecimento { background: var(--green-50); color: var(--green-500); }
+.ate-tag-acompanhante { background: var(--amber-bg); color: var(--amber); }
+.ate-texto { min-height: 110px; line-height: 1.5; resize: vertical; }
+.ate-doc-texto { margin: 18px 0 14px; font-size: 15px; line-height: 1.8; min-height: 140px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ate-doc-cid { margin: 0 0 14px; font-size: 14px; font-weight: 700; }
+
+@media (max-width: 640px) {
+  .ate-tipos { flex-direction: column; }
+}
