@@ -27,11 +27,15 @@ function corpoSimples(extra = {}) {
   return { pacienteId: 'p1', tipo: 'simples', medico: 'Dr. Ricardo', itens: [item], ...extra };
 }
 
+const ENDERECO = {
+  cep: '89201-100', rua: 'Rua A', numero: '10', complemento: '', bairro: 'Centro', cidade: 'Joinville', estado: 'SC',
+};
+
 function corpoControlado(extra = {}) {
   return corpoSimples({
     tipo: 'controle_especial',
     crm: 'CRM/SC 12345',
-    pacienteEndereco: 'Rua A, 10 - Joinville/SC',
+    pacienteEndereco: ENDERECO,
     ...extra,
   });
 }
@@ -79,10 +83,16 @@ describe('validarReceita', () => {
     expect(validarReceita({ ...corpoControlado({ crm: '' }), itens: [item] })).toMatch(/CRM/);
   });
 
-  it('controle especial exige endereço do paciente', () => {
-    expect(validarReceita({ ...corpoControlado({ pacienteEndereco: '' }), itens: [item] })).toMatch(
+  it('controle especial exige endereço completo do paciente', () => {
+    expect(validarReceita({ ...corpoControlado({ pacienteEndereco: {} }), itens: [item] })).toMatch(
       /endereço/
     );
+    expect(
+      validarReceita({ ...corpoControlado({ pacienteEndereco: { ...ENDERECO, numero: '' } }), itens: [item] })
+    ).toMatch(/endereço/);
+    expect(
+      validarReceita({ ...corpoControlado({ pacienteEndereco: { ...ENDERECO, estado: '' } }), itens: [item] })
+    ).toMatch(/endereço/);
   });
 
   it('controle especial exige quantidade em cada medicamento', () => {
@@ -180,7 +190,7 @@ describe('criarReceita', () => {
     const dias = Math.round((dados.validadeAte - dados.emitidaEm) / (24 * 60 * 60 * 1000));
     expect(dias).toBe(30);
     expect(dados.crm).toBe('CRM/SC 12345');
-    expect(dados.pacienteEndereco).toBe('Rua A, 10 - Joinville/SC');
+    expect(dados.pacienteEndereco).toEqual(ENDERECO);
   });
 
   it('limita as observações a 500 caracteres', async () => {
