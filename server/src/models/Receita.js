@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const enderecoSchema = require('../utils/enderecoSchema');
 
 const TIPOS = ['simples', 'controle_especial'];
 const STATUS = ['emitida', 'cancelada'];
@@ -18,7 +19,7 @@ const receitaSchema = new mongoose.Schema(
 
     pacienteId: { type: mongoose.Schema.Types.ObjectId, ref: 'Paciente', required: true },
     pacienteNome: { type: String, required: true, trim: true },
-    pacienteEndereco: { type: String, default: '', trim: true },
+    pacienteEndereco: { type: enderecoSchema, default: () => ({}) },
 
     tipo: { type: String, enum: TIPOS, required: true },
     medico: { type: String, required: true, trim: true },
