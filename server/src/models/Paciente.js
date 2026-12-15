@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const enderecoSchema = require('../utils/enderecoSchema');
 
 const consultaSchema = new mongoose.Schema({
   especialidade: { type: String, required: true },
@@ -33,7 +34,7 @@ const pacienteSchema = new mongoose.Schema({
   telefone: { type: String, default: '' },
   email: { type: String, default: '' },
   cidade: { type: String, default: '' },
-  endereco: { type: String, default: '', trim: true, maxlength: 300 },
+  endereco: { type: enderecoSchema, default: () => ({}) },
   cpf: { type: String, default: '' },
 
   planoSaude: {
