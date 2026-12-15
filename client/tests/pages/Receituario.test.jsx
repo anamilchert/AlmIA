@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Receituario from '../../src/pages/Receituario/Receituario';
 import { listarReceitas, criarReceita, cancelarReceita } from '../../src/api/receitaApi';
-import { listarPacientes } from '../../src/api/pacienteApi';
+import { listarPacientes, atualizarPaciente } from '../../src/api/pacienteApi';
 import { getClinicConfig } from '../../src/api/clinicConfigApi';
 import { useAuth } from '../../src/context/AuthContext';
 
@@ -12,7 +12,7 @@ vi.mock('../../src/api/receitaApi', () => ({
   criarReceita: vi.fn(),
   cancelarReceita: vi.fn(),
 }));
-vi.mock('../../src/api/pacienteApi', () => ({ listarPacientes: vi.fn() }));
+vi.mock('../../src/api/pacienteApi', () => ({ listarPacientes: vi.fn(), atualizarPaciente: vi.fn() }));
 vi.mock('../../src/api/clinicConfigApi', () => ({ getClinicConfig: vi.fn() }));
 vi.mock('../../src/context/AuthContext', () => ({ useAuth: vi.fn() }));
 
@@ -42,10 +42,17 @@ beforeEach(() => {
   vi.clearAllMocks();
   useAuth.mockReturnValue({ usuario: gestor });
   listarReceitas.mockResolvedValue(receitas);
-  listarPacientes.mockResolvedValue([{ _id: 'p1', nome: 'Maria Silva' }]);
+  listarPacientes.mockResolvedValue([
+    { _id: 'p1', nome: 'Maria Silva', endereco: '' },
+    { _id: 'p2', nome: 'Marcos Lima', endereco: 'Rua B, 20' },
+  ]);
+  atualizarPaciente.mockResolvedValue({});
   getClinicConfig.mockResolvedValue({
     dadosGerais: { nomeClinica: 'Clínica São Lucas' },
-    medicos: [{ nome: 'Dr. Ricardo', especialidade: 'Ortopedia' }],
+    medicos: [
+      { nome: 'Dr. Ricardo', especialidade: 'Ortopedia', crm: 'CRM/SC 111' },
+      { nome: 'Dra. Ana', especialidade: 'Clínica geral', crm: '' },
+    ],
   });
   window.print = vi.fn();
 });
@@ -167,7 +174,7 @@ describe('Receituario', () => {
     await userEvent.click(screen.getByRole('button', { name: /Nova receita/ }));
     await userEvent.type(screen.getByPlaceholderText('Buscar paciente...'), 'Mar');
     await userEvent.click(await screen.findByRole('button', { name: 'Maria Silva' }));
-    await userEvent.type(screen.getByPlaceholderText('Nome do médico'), 'Dr. Ricardo');
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'Dr. Ricardo — Ortopedia');
     await userEvent.type(screen.getByLabelText('Medicamento 1'), 'Dipirona 500mg');
     await userEvent.type(screen.getByLabelText('Posologia 1'), '1 comprimido a cada 6 horas');
     await userEvent.click(screen.getByRole('button', { name: 'Emitir receita' }));
@@ -177,6 +184,7 @@ describe('Receituario', () => {
         pacienteId: 'p1',
         tipo: 'simples',
         medico: 'Dr. Ricardo',
+        crm: 'CRM/SC 111',
         pacienteEndereco: '',
         itens: [{ medicamento: 'Dipirona 500mg', posologia: '1 comprimido a cada 6 horas', quantidade: '' }],
       })
@@ -195,19 +203,102 @@ describe('Receituario', () => {
     expect(criarReceita).not.toHaveBeenCalled();
   });
 
-  it('controle especial mostra o campo de endereço e envia o endereço', async () => {
+  it('exige escolher o médico antes de emitir', async () => {
+    render(<Receituario />);
+    await screen.findByText('João Souza');
+
+    await userEvent.click(screen.getByRole('button', { name: /Nova receita/ }));
+    await userEvent.type(screen.getByPlaceholderText('Buscar paciente...'), 'Mar');
+    await userEvent.click(await screen.findByRole('button', { name: 'Maria Silva' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Emitir receita' }));
+
+    expect(await screen.findByText('Escolha o médico.')).toBeInTheDocument();
+    expect(criarReceita).not.toHaveBeenCalled();
+  });
+
+  it('preenche o CRM ao escolher o médico e deixa digitar quando não há CRM cadastrado', async () => {
+    render(<Receituario />);
+    await screen.findByText('João Souza');
+
+    await userEvent.click(screen.getByRole('button', { name: /Nova receita/ }));
+    const combo = screen.getByRole('combobox');
+
+    await userEvent.selectOptions(combo, 'Dr. Ricardo — Ortopedia');
+    expect(screen.getByPlaceholderText('CRM/UF 00000')).toHaveValue('CRM/SC 111');
+
+    await userEvent.selectOptions(combo, 'Dra. Ana — Clínica geral');
+    expect(screen.getByPlaceholderText('CRM/UF 00000')).toHaveValue('');
+    expect(screen.getByText('Sem CRM no cadastro do médico. Digite aqui.')).toBeInTheDocument();
+  });
+
+  it('puxa o endereço cadastrado do paciente', async () => {
+    render(<Receituario />);
+    await screen.findByText('João Souza');
+
+    await userEvent.click(screen.getByRole('button', { name: /Nova receita/ }));
+    await userEvent.type(screen.getByPlaceholderText('Buscar paciente...'), 'Marc');
+    await userEvent.click(await screen.findByRole('button', { name: 'Marcos Lima' }));
+
+    expect(screen.getByLabelText('Endereço do paciente')).toHaveValue('Rua B, 20');
+  });
+
+  it('paciente sem endereço: digita na hora e salva no cadastro', async () => {
+    criarReceita.mockResolvedValue({ ...receitas[0], _id: '10' });
+    render(<Receituario />);
+    await screen.findByText('João Souza');
+
+    await userEvent.click(screen.getByRole('button', { name: /Nova receita/ }));
+    await userEvent.type(screen.getByPlaceholderText('Buscar paciente...'), 'Mar');
+    await userEvent.click(await screen.findByRole('button', { name: 'Maria Silva' }));
+
+    expect(screen.getByLabelText('Endereço do paciente')).toHaveValue('');
+    expect(screen.getByText('Este paciente não tem endereço cadastrado. Digite aqui.')).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText('Endereço do paciente'), 'Rua C, 30');
+    expect(screen.getByLabelText('Salvar este endereço no cadastro do paciente')).toBeChecked();
+
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'Dr. Ricardo — Ortopedia');
+    await userEvent.type(screen.getByLabelText('Medicamento 1'), 'Dipirona 500mg');
+    await userEvent.type(screen.getByLabelText('Posologia 1'), '1 comprimido a cada 6 horas');
+    await userEvent.click(screen.getByRole('button', { name: 'Emitir receita' }));
+
+    expect(criarReceita).toHaveBeenCalledWith(expect.objectContaining({ pacienteEndereco: 'Rua C, 30' }));
+    await waitFor(() => expect(atualizarPaciente).toHaveBeenCalledWith('p1', { endereco: 'Rua C, 30' }));
+  });
+
+  it('não altera o cadastro quando o endereço salvo é mantido', async () => {
+    criarReceita.mockResolvedValue({ ...receitas[0], _id: '11' });
+    render(<Receituario />);
+    await screen.findByText('João Souza');
+
+    await userEvent.click(screen.getByRole('button', { name: /Nova receita/ }));
+    await userEvent.type(screen.getByPlaceholderText('Buscar paciente...'), 'Marc');
+    await userEvent.click(await screen.findByRole('button', { name: 'Marcos Lima' }));
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'Dr. Ricardo — Ortopedia');
+    await userEvent.type(screen.getByLabelText('Medicamento 1'), 'Dipirona 500mg');
+    await userEvent.type(screen.getByLabelText('Posologia 1'), '1 comprimido a cada 6 horas');
+    await userEvent.click(screen.getByRole('button', { name: 'Emitir receita' }));
+
+    expect(criarReceita).toHaveBeenCalledWith(expect.objectContaining({ pacienteEndereco: 'Rua B, 20' }));
+    expect(atualizarPaciente).not.toHaveBeenCalled();
+  });
+
+  it('controle especial avisa que o endereço é obrigatório e envia o endereço', async () => {
     criarReceita.mockRejectedValue(new Error('O CRM do médico é obrigatório na receita de controle especial.'));
     render(<Receituario />);
     await screen.findByText('João Souza');
 
     await userEvent.click(screen.getByRole('button', { name: /Nova receita/ }));
-    expect(screen.queryByPlaceholderText('Rua, número, bairro, cidade')).not.toBeInTheDocument();
+    expect(screen.getByText('Endereço do paciente')).toBeInTheDocument();
 
     const modal = screen.getByRole('heading', { name: 'Nova receita' }).closest('form');
     await userEvent.click(within(modal).getByRole('button', { name: 'Controle especial' }));
+    expect(screen.getByText('Endereço do paciente (obrigatório)')).toBeInTheDocument();
+
     await userEvent.type(screen.getByPlaceholderText('Buscar paciente...'), 'Mar');
     await userEvent.click(await screen.findByRole('button', { name: 'Maria Silva' }));
-    await userEvent.type(screen.getByPlaceholderText('Rua, número, bairro, cidade'), 'Rua A, 10');
+    await userEvent.type(screen.getByLabelText('Endereço do paciente (obrigatório)'), 'Rua A, 10');
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'Dr. Ricardo — Ortopedia');
     await userEvent.click(screen.getByRole('button', { name: 'Emitir receita' }));
 
     expect(criarReceita).toHaveBeenCalledWith(
