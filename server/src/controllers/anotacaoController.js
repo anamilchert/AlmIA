@@ -2,6 +2,7 @@ const Anotacao = require('../models/Anotacao');
 const Paciente = require('../models/Paciente');
 const Agendamento = require('../models/Agendamento');
 const Receita = require('../models/Receita');
+const Atestado = require('../models/Atestado');
 const Usuario = require('../models/Usuario');
 
 const LIMITE_TEXTO = 5000;
@@ -91,6 +92,10 @@ async function removerAnotacao(req, res) {
     if (!anotacao) return undefined;
 
     await Receita.updateMany(
+      { ownerId: req.ownerId, anotacaoId: anotacao._id },
+      { $set: { anotacaoId: null } }
+    );
+    await Atestado.updateMany(
       { ownerId: req.ownerId, anotacaoId: anotacao._id },
       { $set: { anotacaoId: null } }
     );
