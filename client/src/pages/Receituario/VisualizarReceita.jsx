@@ -29,7 +29,7 @@ function Via({ receita, clinica, rotulo = '', retida = false }) {
           <dt>Paciente</dt>
           <dd>{receita.pacienteNome}</dd>
         </div>
-        {controlado && receita.pacienteEndereco && (
+        {receita.pacienteEndereco && (
           <div>
             <dt>Endereço</dt>
             <dd>{receita.pacienteEndereco}</dd>
