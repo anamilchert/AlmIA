@@ -52,7 +52,7 @@
 
 /* PERFIL */
 .perfil-col{
-  width:360px;
+  width:380px;
   border-right:1px solid var(--gray-200);
   background:#fff;
   display:flex;
@@ -108,90 +108,81 @@
 }
 
 .perfil-section{
-  padding:14px 18px;
+  padding:18px 22px;
   border-bottom:1px solid var(--gray-100);
 }
 
+.ps-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:14px;
+}
+
 .ps-title{
-  font-size:10px;
-  font-weight:600;
-  color:var(--gray-400);
-  letter-spacing:.6px;
+  font-size:12px;
+  font-weight:800;
+  color:var(--gray-800);
+  letter-spacing:.9px;
   text-transform:uppercase;
-  margin-bottom:10px;
+}
+
+.ps-editar{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  border:1.5px solid var(--blue-100);
+  background:var(--blue-50);
+  color:var(--blue-500);
+  border-radius:20px;
+  padding:4px 11px;
+  font-size:12px;
+  font-weight:700;
+  font-family:inherit;
+  cursor:pointer;
+}
+
+.ps-editar:hover{
+  background:var(--blue-100);
 }
 
 .ps-row{
-  display:flex;
-  align-items:flex-start;
-  gap:8px;
-  margin-bottom:9px;
-  font-size:12px;
+  display:grid;
+  grid-template-columns:20px 96px 1fr;
+  align-items:start;
+  column-gap:10px;
+  padding:10px 0;
+  font-size:14px;
+  border-bottom:1px solid var(--gray-100);
+}
+
+.ps-row:last-child{
+  border-bottom:none;
+}
+
+.ps-ico{
   color:var(--gray-400);
+  display:flex;
+  padding-top:2px;
 }
 
-.ps-row svg{
-  margin-top:1px;
-  flex-shrink:0;
-}
-
-.ps-row strong{
-  margin-left:auto;
-  color:var(--gray-800);
-  font-weight:500;
-  text-align:right;
-}
-
-.ps-lapis{
-  background:none;
-  border:none;
-  cursor:pointer;
+.ps-label{
   color:var(--gray-400);
-  padding:2px;
-  display:flex;
+  font-size:13.5px;
+  padding-top:1px;
 }
 
-.ps-lapis:hover{
+.ps-valor{
   color:var(--gray-800);
-}
-
-.ps-edit-endereco{
-  margin:4px 0 12px;
-}
-
-.ps-edit-acoes{
-  display:flex;
-  justify-content:flex-end;
-  gap:8px;
-  margin-top:10px;
-}
-
-.ps-btn{
-  border:1px solid var(--gray-200);
-  background:#fff;
-  color:var(--gray-600);
-  border-radius:8px;
-  padding:6px 12px;
-  font-size:12px;
   font-weight:600;
-  cursor:pointer;
+  line-height:1.45;
+  min-width:0;
+  overflow-wrap:anywhere;
 }
 
-.ps-btn-primario{
-  background:var(--blue-500);
-  border-color:var(--blue-500);
-  color:#fff;
-}
-
-.ps-btn:disabled{
-  opacity:.6;
-  cursor:default;
-}
-
-.ps-erro{
-  font-size:11.5px;
-  color:#b42318;
-  margin-bottom:8px;
+.ps-vazio{
+  color:var(--gray-300, var(--gray-400));
+  font-weight:400;
 }
 
 .stats-grid{
