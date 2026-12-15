@@ -29,3 +29,13 @@ export async function removerPaciente(id) {
   if (!res.ok) throw new Error('Erro ao excluir paciente');
   return res.json();
 }
+
+export async function atualizarPaciente(id, dados) {
+  const res = await authFetch(`${API_URL}/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dados)
+  });
+  if (!res.ok) throw new Error('Erro ao atualizar paciente');
+  return res.json();
+}
