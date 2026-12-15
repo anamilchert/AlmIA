@@ -111,6 +111,25 @@ describe('buildTimelinePaciente', () => {
       expect(timeline.filter((e) => e.tipo === 'receita')).toHaveLength(1);
     });
 
+    it('agrupa atestados ligados dentro da anotação e mostra os soltos como evento', () => {
+      const ligado = { _id: 't1', anotacaoId: 'a1', tipo: 'afastamento', status: 'emitido', emitidoEm: '2026-12-10T15:45:00.000Z', texto: 'Atesto 3 dias.' };
+      const solto = { _id: 't2', anotacaoId: null, tipo: 'comparecimento', status: 'cancelado', emitidoEm: '2026-12-12T09:00:00.000Z', texto: 'Compareceu.' };
+      const timeline = buildTimelinePaciente(base, { anotacoes: [anotacao], atestados: [ligado, solto] });
+
+      expect(timeline.find((e) => e.tipo === 'anotacao').atestados).toEqual([ligado]);
+      const eventos = timeline.filter((e) => e.tipo === 'atestado');
+      expect(eventos).toHaveLength(1);
+      expect(eventos[0]).toMatchObject({
+        id: 't2', titulo: 'Declaração de comparecimento', detalhe: 'Compareceu.', tags: ['cancelado'], atestado: solto,
+      });
+    });
+
+    it('atestado ligado a uma anotação que não aparece vira evento próprio', () => {
+      const ligado = { _id: 't1', anotacaoId: 'a1', tipo: 'acompanhante', status: 'emitido', emitidoEm: '2026-12-10T15:45:00.000Z', texto: 'x' };
+      const timeline = buildTimelinePaciente(base, { atestados: [ligado] });
+      expect(timeline.find((e) => e.tipo === 'atestado').titulo).toBe('Atestado de acompanhante');
+    });
+
     it('ordena tudo do mais recente para o mais antigo', () => {
       const timeline = buildTimelinePaciente(base, { anotacoes: [anotacao], receitas: [receitaSolta] });
       expect(timeline.map((e) => e.tipo)).toEqual(['receita', 'anotacao', 'cadastro']);
