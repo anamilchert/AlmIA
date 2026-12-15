@@ -1,0 +1,26 @@
+.pe-overlay { position: fixed; inset: 0; background: rgba(16, 21, 29, 0.45); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 50; }
+.pe-modal { background: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); width: 100%; max-width: 640px; max-height: 92vh; display: flex; flex-direction: column; font-family: var(--font); }
+.pe-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--gray-100); }
+.pe-head h2 { margin: 0; font-size: 17px; font-weight: 700; color: var(--gray-800); }
+.pe-fechar { width: 32px; height: 32px; border: none; background: transparent; border-radius: 8px; cursor: pointer; color: var(--gray-400); display: grid; place-items: center; }
+.pe-fechar:hover { background: var(--gray-100); }
+.pe-corpo { padding: 20px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; }
+.pe-secao h3 { margin: 0 0 12px; font-size: 12px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--gray-600); }
+.pe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pe-grid3 { grid-template-columns: 1.4fr 1fr 0.8fr; }
+.pe-cheio { grid-column: 1 / -1; }
+.pe-campo { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.pe-campo label { font-size: 12px; font-weight: 700; color: var(--gray-600); }
+.pe-campo input, .pe-campo textarea { border: 1.5px solid var(--gray-200); border-radius: 8px; padding: 9px 11px; font-size: 14px; font-family: var(--font); color: var(--gray-800); outline: none; min-width: 0; }
+.pe-campo textarea { resize: vertical; }
+.pe-campo input:focus, .pe-campo textarea:focus { border-color: var(--blue-400); }
+.pe-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.pe-erro { background: var(--red-50); color: var(--red-400); font-size: 13px; padding: 10px 12px; border-radius: 8px; }
+.pe-rodape { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 24px; border-top: 1px solid var(--gray-100); }
+.pe-btn { border: 1.5px solid var(--gray-200); background: #fff; color: var(--gray-600); border-radius: 8px; padding: 9px 16px; font-size: 13.5px; font-weight: 600; font-family: var(--font); cursor: pointer; }
+.pe-btn-primario { background: var(--blue-500); border-color: var(--blue-500); color: #fff; }
+.pe-btn:disabled { opacity: 0.6; cursor: default; }
+
+@media (max-width: 560px) {
+  .pe-grid, .pe-grid3 { grid-template-columns: 1fr; }
+}

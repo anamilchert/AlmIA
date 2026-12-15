@@ -4,6 +4,7 @@ jest.mock('../../src/models/Paciente', () => ({
   create: jest.fn(),
   insertMany: jest.fn(),
   findOneAndDelete: jest.fn(),
+  findOneAndUpdate: jest.fn(),
 }));
 jest.mock('../../src/models/Conversa', () => ({ updateMany: jest.fn() }));
 jest.mock('../../src/utils/buildTimelinePaciente', () => jest.fn());
@@ -20,6 +21,7 @@ const {
   listarPacientes,
   obterPaciente,
   criarPaciente,
+  atualizarPaciente,
   buscarPacientePorTelefone,
   buscarPacientePorNome,
   importarPacientes,
@@ -106,12 +108,126 @@ describe('criarPaciente', () => {
     expect(res.status).toHaveBeenCalledWith(201);
   });
 
+  it('normaliza o endereço e preenche a cidade do paciente', async () => {
+    Paciente.create.mockResolvedValue({ _id: 'p1' });
+    await criarPaciente(
+      { body: { nome: 'Maria', endereco: { cep: '89201100', rua: 'Rua A', cidade: 'Joinville', estado: 'sc' } }, ownerId: 'o' },
+      criarRes()
+    );
+    const dados = Paciente.create.mock.calls[0][0];
+    expect(dados.endereco).toEqual(expect.objectContaining({ cep: '89201-100', estado: 'SC', cidade: 'Joinville' }));
+    expect(dados.cidade).toBe('Joinville');
+  });
+
   it('responde 400 com detalhes se a criação falhar', async () => {
     Paciente.create.mockRejectedValue(new Error('inválido'));
     const res = criarRes();
     await criarPaciente({ body: {} }, res);
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ detalhes: 'inválido' }));
+  });
+});
+
+describe('atualizarPaciente', () => {
+  it('atualiza o endereço do paciente do dono', async () => {
+    const enderecoSalvo = {
+      cep: '89201-100', rua: 'Rua A', numero: '10', complemento: '', bairro: 'Centro', cidade: 'Joinville', estado: 'SC',
+    };
+    Paciente.findOneAndUpdate.mockResolvedValue({ _id: 'p1', endereco: enderecoSalvo });
+    const res = criarRes();
+    await atualizarPaciente(
+      {
+        params: { id: 'p1' },
+        body: { endereco: { cep: '89201100', rua: '  Rua A ', numero: '10', bairro: 'Centro', cidade: 'Joinville', estado: 'sc' } },
+        ownerId: 'owner-teste-001',
+      },
+      res
+    );
+    expect(Paciente.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: 'p1', ownerId: 'owner-teste-001' },
+      { $set: { endereco: enderecoSalvo, cidade: 'Joinville' } },
+      { new: true }
+    );
+    expect(res.json).toHaveBeenCalledWith({ _id: 'p1', endereco: enderecoSalvo });
+  });
+
+  it('ignora campos que não são editáveis', async () => {
+    Paciente.findOneAndUpdate.mockResolvedValue({ _id: 'p1' });
+    const res = criarRes();
+    await atualizarPaciente(
+      { params: { id: 'p1' }, body: { endereco: { rua: 'Rua A' }, ownerId: 'outro', consultas: [] }, ownerId: 'owner-teste-001' },
+      res
+    );
+    expect(Object.keys(Paciente.findOneAndUpdate.mock.calls[0][1].$set).sort()).toEqual(['cidade', 'endereco']);
+  });
+
+  it('atualiza os dados pessoais, o plano e as observações', async () => {
+    Paciente.findOneAndUpdate.mockResolvedValue({ _id: 'p1' });
+    const res = criarRes();
+    await atualizarPaciente(
+      {
+        params: { id: 'p1' },
+        ownerId: 'o',
+        body: {
+          nome: '  Maria Souza ',
+          dataNascimento: '2004-01-11',
+          telefone: ' 47999999999 ',
+          email: 'maria@x.com',
+          cpf: '123.456.789-00',
+          observacoesInternas: 'Prefere manhã',
+          planoSaude: { operadora: 'Amil', carteirinha: '123', validade: '12/2027' },
+        },
+      },
+      res
+    );
+    const set = Paciente.findOneAndUpdate.mock.calls[0][1].$set;
+    expect(set).toEqual({
+      nome: 'Maria Souza',
+      dataNascimento: new Date('2004-01-11T12:00:00.000Z'),
+      telefone: '47999999999',
+      email: 'maria@x.com',
+      cpf: '123.456.789-00',
+      observacoesInternas: 'Prefere manhã',
+      planoSaude: { operadora: 'Amil', carteirinha: '123', validade: '12/2027' },
+    });
+    expect(res.json).toHaveBeenCalledWith({ _id: 'p1' });
+  });
+
+  it('limpa a data de nascimento quando vem vazia', async () => {
+    Paciente.findOneAndUpdate.mockResolvedValue({ _id: 'p1' });
+    await atualizarPaciente({ params: { id: 'p1' }, ownerId: 'o', body: { dataNascimento: '' } }, criarRes());
+    expect(Paciente.findOneAndUpdate.mock.calls[0][1].$set).toEqual({ dataNascimento: null });
+  });
+
+  it('responde 400 para nome vazio ou data inválida', async () => {
+    const res1 = criarRes();
+    await atualizarPaciente({ params: { id: 'p1' }, ownerId: 'o', body: { nome: '  ' } }, res1);
+    expect(res1.status).toHaveBeenCalledWith(400);
+    const res2 = criarRes();
+    await atualizarPaciente({ params: { id: 'p1' }, ownerId: 'o', body: { dataNascimento: 'abc' } }, res2);
+    expect(res2.status).toHaveBeenCalledWith(400);
+    expect(Paciente.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('responde 400 quando não há campo válido', async () => {
+    const res = criarRes();
+    await atualizarPaciente({ params: { id: 'p1' }, body: { consultas: [] }, ownerId: 'o' }, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(Paciente.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('responde 404 quando o paciente não existe', async () => {
+    Paciente.findOneAndUpdate.mockResolvedValue(null);
+    const res = criarRes();
+    await atualizarPaciente({ params: { id: 'x' }, body: { endereco: { rua: 'Rua A' } }, ownerId: 'o' }, res);
+    expect(res.status).toHaveBeenCalledWith(404);
+  });
+
+  it('responde 500 se o banco falhar', async () => {
+    Paciente.findOneAndUpdate.mockRejectedValue(new Error('banco'));
+    const res = criarRes();
+    await atualizarPaciente({ params: { id: 'x' }, body: { endereco: { rua: 'Rua A' } }, ownerId: 'o' }, res);
+    expect(res.status).toHaveBeenCalledWith(500);
   });
 });
 

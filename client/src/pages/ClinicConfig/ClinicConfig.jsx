@@ -41,7 +41,7 @@ export default function ClinicConfig() {
   const [statusSalvo, setStatusSalvo] = useState(false);
   const [erro, setErro] = useState(null);
   const [novaEspecialidade, setNovaEspecialidade] = useState('');
-  const [novoMedico, setNovoMedico] = useState({ nome: '', especialidade: '', valorConsulta: '', informacoesExtras: '' });
+  const [novoMedico, setNovoMedico] = useState({ nome: '', especialidade: '', crm: '', valorConsulta: '', informacoesExtras: '' });
 
   useEffect(() => {
     getClinicConfig()
@@ -187,6 +187,7 @@ export default function ClinicConfig() {
           {
             nome,
             especialidade: novoMedico.especialidade,
+            crm: novoMedico.crm.trim(),
             valorConsulta,
             informacoesExtras: novoMedico.informacoesExtras.trim(),
           },
@@ -196,6 +197,7 @@ export default function ClinicConfig() {
     setNovoMedico({
       nome: '',
       especialidade: novoMedico.especialidade,
+      crm: '',
       valorConsulta: '',
       informacoesExtras: '',
     });
@@ -213,6 +215,15 @@ export default function ClinicConfig() {
       ...prev,
       medicos: (prev.medicos ?? []).map((m, i) =>
         i === index ? { ...m, valorConsulta: lerValor(texto) } : m
+      ),
+    }));
+  }
+
+  function atualizarCrmMedico(index, texto) {
+    setConfig((prev) => ({
+      ...prev,
+      medicos: (prev.medicos ?? []).map((m, i) =>
+        i === index ? { ...m, crm: texto } : m
       ),
     }));
   }
@@ -486,6 +497,15 @@ export default function ClinicConfig() {
                             <span className="medico-nome">{m.nome}</span>
                             {m.especialidade && <span className="medico-esp">{m.especialidade}</span>}
                           </div>
+                          <input
+                            className="medico-crm"
+                            type="text"
+                            maxLength={30}
+                            value={m.crm ?? ''}
+                            placeholder="CRM/UF 00000"
+                            aria-label={`CRM de ${m.nome}`}
+                            onChange={(e) => atualizarCrmMedico(i, e.target.value)}
+                          />
                           <div className="medico-preco">
                             <span>R$</span>
                             <input
@@ -540,6 +560,17 @@ export default function ClinicConfig() {
                             <option key={e} value={e}>{e}</option>
                           ))}
                         </select>
+                      </div>
+                      <div className="field">
+                        <label>CRM</label>
+                        <input
+                          type="text"
+                          maxLength={30}
+                          value={novoMedico.crm}
+                          placeholder="CRM/UF 00000"
+                          onChange={(e) => setNovoMedico((m) => ({ ...m, crm: e.target.value }))}
+                          onKeyDown={(e) => e.key === 'Enter' && adicionarMedico()}
+                        />
                       </div>
                       <div className="field">
                         <label>Valor da consulta</label>

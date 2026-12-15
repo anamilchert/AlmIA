@@ -31,6 +31,7 @@ const medicoSchema = new mongoose.Schema(
   {
     nome: { type: String, required: true, trim: true },
     especialidade: { type: String, default: '', trim: true },
+    crm: { type: String, default: '', trim: true, maxlength: 30 },
     valorConsulta: { type: Number, default: null, min: 0 },
     atendeConvenio: { type: Boolean, default: true },
     convenios: { type: [String], default: [] },
@@ -49,11 +50,8 @@ const clinicConfigSchema = new mongoose.Schema(
 
     dadosGerais: {
       nomeClinica: { type: String, trim: true, default: '' },
-      cnpj: { type: String, trim: true, default: '' },
       telefonePrincipal: { type: String, trim: true, default: '' },
-      whatsappAtendimento: { type: String, trim: true, default: '' },
       endereco: { type: String, trim: true, default: '' },
-      siteAgendamento: { type: String, trim: true, default: '' },
     },
 
     horarios: {

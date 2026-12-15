@@ -1,7 +1,7 @@
 .mdl-overlay { position: fixed; inset: 0; background: rgba(16, 21, 29, 0.45); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 50; }
 .mdl-overlay-topo { z-index: 60; }
 .mdl { background: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); width: 100%; max-width: 580px; max-height: 92vh; display: flex; flex-direction: column; font-family: var(--font); }
-.mdl-pequeno { max-width: 460px; }
+.mdl-pequeno { max-width: 520px; }
 .mdl-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid var(--gray-100); }
 .mdl-head h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--gray-800); }
 .mdl-fechar { width: 32px; height: 32px; border: none; background: transparent; border-radius: 8px; cursor: pointer; color: var(--gray-400); display: grid; place-items: center; }

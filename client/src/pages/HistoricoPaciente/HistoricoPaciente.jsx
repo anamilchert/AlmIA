@@ -3,9 +3,11 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   Calendar, Phone, Mail, MapPin, IdCard, Building2,
   FileCheck, CalendarCheck, UserPlus, UserCheck, Stethoscope, MessagesSquare,
-  CalendarX, XCircle
+  CalendarX, XCircle, Pencil
 } from 'lucide-react';
 import { obterPaciente } from '../../api/pacienteApi';
+import { enderecoVazio, linhasEndereco } from '../../utils/endereco';
+import ModalEditarPaciente from './ModalEditarPaciente';
 import './HistoricoPaciente.css';
 
 const ICONE_EVENTO = {
@@ -46,12 +48,23 @@ function calcularIdade(dataNascimento) {
   return idade;
 }
 
+function Linha({ icone, rotulo, children }) {
+  return (
+    <div className="ps-row">
+      <span className="ps-ico">{icone}</span>
+      <span className="ps-label">{rotulo}</span>
+      <div className="ps-valor">{children || <span className="ps-vazio">Não informado</span>}</div>
+    </div>
+  );
+}
+
 export default function HistoricoPaciente() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [dados, setDados] = useState(null);
   const [aba, setAba] = useState('timeline');
   const [carregando, setCarregando] = useState(true);
+  const [editando, setEditando] = useState(false);
 
   useEffect(() => {
     setCarregando(true);
@@ -96,38 +109,34 @@ export default function HistoricoPaciente() {
           </div>
 
           <div className="perfil-section">
-            <div className="ps-title">Dados pessoais</div>
-            {paciente.dataNascimento && (
-              <div className="ps-row"><Calendar size={14} /><span>Nascimento</span>
-                <strong>{new Date(paciente.dataNascimento).toLocaleDateString('pt-BR')}{idade !== null ? ` (${idade} anos)` : ''}</strong>
-              </div>
-            )}
-            {paciente.telefone && (
-              <div className="ps-row"><Phone size={14} /><span>Telefone</span><strong>{paciente.telefone}</strong></div>
-            )}
-            {paciente.email && (
-              <div className="ps-row"><Mail size={14} /><span>E-mail</span><strong>{paciente.email}</strong></div>
-            )}
-            {paciente.cidade && (
-              <div className="ps-row"><MapPin size={14} /><span>Cidade</span><strong>{paciente.cidade}</strong></div>
-            )}
-            {paciente.cpf && (
-              <div className="ps-row"><IdCard size={14} /><span>CPF</span><strong>{paciente.cpf}</strong></div>
-            )}
+            <div className="ps-head">
+              <div className="ps-title">Dados pessoais</div>
+              <button type="button" className="ps-editar" onClick={() => setEditando(true)} aria-label="Editar dados do paciente">
+                <Pencil size={13} /> Editar
+              </button>
+            </div>
+            <Linha icone={<Calendar size={16} />} rotulo="Nascimento">
+              {paciente.dataNascimento &&
+                `${new Date(paciente.dataNascimento).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}${idade !== null ? ` (${idade} anos)` : ''}`}
+            </Linha>
+            <Linha icone={<Phone size={16} />} rotulo="Telefone">{paciente.telefone}</Linha>
+            <Linha icone={<Mail size={16} />} rotulo="E-mail">{paciente.email}</Linha>
+            <Linha icone={<IdCard size={16} />} rotulo="CPF">{paciente.cpf}</Linha>
+            <Linha icone={<MapPin size={16} />} rotulo="Endereço">
+              {!enderecoVazio(paciente.endereco)
+                ? linhasEndereco(paciente.endereco).map((linha, i) => <div key={i}>{linha}</div>)
+                : paciente.cidade}
+            </Linha>
           </div>
 
-          {paciente.planoSaude?.operadora && (
-            <div className="perfil-section">
+          <div className="perfil-section">
+            <div className="ps-head">
               <div className="ps-title">Plano de saúde</div>
-              <div className="ps-row"><Building2 size={14} /><span>Operadora</span><strong>{paciente.planoSaude.operadora}</strong></div>
-              {paciente.planoSaude.carteirinha && (
-                <div className="ps-row"><FileCheck size={14} /><span>Carteirinha</span><strong>{paciente.planoSaude.carteirinha}</strong></div>
-              )}
-              {paciente.planoSaude.validade && (
-                <div className="ps-row"><CalendarCheck size={14} /><span>Validade</span><strong>{paciente.planoSaude.validade}</strong></div>
-              )}
             </div>
-          )}
+            <Linha icone={<Building2 size={16} />} rotulo="Operadora">{paciente.planoSaude?.operadora}</Linha>
+            <Linha icone={<FileCheck size={16} />} rotulo="Carteirinha">{paciente.planoSaude?.carteirinha}</Linha>
+            <Linha icone={<CalendarCheck size={16} />} rotulo="Validade">{paciente.planoSaude?.validade}</Linha>
+          </div>
 
           <div className="stats-grid">
             <div className="stat-box"><div className="stat-n">{stats.consultas}</div><div className="stat-l">Consultas</div></div>
@@ -141,6 +150,17 @@ export default function HistoricoPaciente() {
             </div>
           )}
         </aside>
+
+        {editando && (
+          <ModalEditarPaciente
+            paciente={paciente}
+            onFechar={() => setEditando(false)}
+            onSalvo={(atualizado) => {
+              setDados((d) => ({ ...d, paciente: atualizado }));
+              setEditando(false);
+            }}
+          />
+        )}
 
         {/* CONTEÚDO */}
         <main className="historico-main">

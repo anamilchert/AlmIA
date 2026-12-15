@@ -4,6 +4,7 @@ import {
   MessageSquare,
   Calendar,
   Users,
+  FileText,
   Building2,
   LogOut,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ const NAV_PRINCIPAL = [
   { id: 'conversas', label: 'Conversas', icon: MessageSquare, path: '/conversas' },
   { id: 'agendamentos', label: 'Agendamentos', icon: Calendar, path: '/agendamentos' },
   { id: 'pacientes', label: 'Pacientes', icon: Users, path: '/pacientes' },
+  { id: 'receituario', label: 'Receituário', icon: FileText, path: '/receituario' },
 ];
 
 const NAV_CONFIG = [

@@ -25,7 +25,7 @@ describe('Sidebar', () => {
   it('mostra os itens do menu e o usuário', () => {
     render(<Sidebar />);
 
-    ['Dashboard', 'Conversas', 'Agendamentos', 'Pacientes', 'Clínica'].forEach((nome) => {
+    ['Dashboard', 'Conversas', 'Agendamentos', 'Pacientes', 'Receituário', 'Clínica'].forEach((nome) => {
       expect(screen.getByRole('button', { name: new RegExp(nome) })).toBeInTheDocument();
     });
     expect(screen.getByText('Mariana Reis')).toBeInTheDocument();

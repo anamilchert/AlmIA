@@ -27,7 +27,6 @@ exports.updateConfig = async (req, res) => {
       dadosGerais,
       horarios,
       convenios,
-      aceitaParticular,
       listaEspecialidades,
       medicos,
       preparoExames,
@@ -41,7 +40,6 @@ exports.updateConfig = async (req, res) => {
           ...(dadosGerais && { dadosGerais }),
           ...(horarios && { horarios }),
           ...(convenios && { convenios }),
-          ...(typeof aceitaParticular === 'boolean' && { aceitaParticular }),
           ...(listaEspecialidades && { listaEspecialidades }),
           ...(medicos && { medicos }),
           ...(preparoExames && { preparoExames }),
@@ -76,18 +74,14 @@ exports.buildContextoParaIA = async (ownerId) => {
 
   const especialidadesTexto = (config.listaEspecialidades || []).join(', ');
 
-  const aceitaParticular = config.aceitaParticular !== false;
-
-    const medicosTexto = (config.medicos || [])
+  const medicosTexto = (config.medicos || [])
     .map((m) => {
       const titulo = m.especialidade ? `${m.nome} (${m.especialidade})` : m.nome;
       const partes = [];
-      if (aceitaParticular) {
-        const valor = Number.isFinite(m.valorConsulta)
-          ? `R$ ${m.valorConsulta.toFixed(2).replace('.', ',')}`
-          : 'valor não informado';
-        partes.push(`consulta particular ${valor}`);
-      }
+      const valor = Number.isFinite(m.valorConsulta)
+        ? `R$ ${m.valorConsulta.toFixed(2).replace('.', ',')}`
+        : 'valor não informado';
+      partes.push(`consulta particular ${valor}`);
       if (m.atendeConvenio === false || !(config.convenios || []).length) {
         partes.push('atende apenas particular');
       } else if ((m.convenios || []).length) {
@@ -100,10 +94,6 @@ exports.buildContextoParaIA = async (ownerId) => {
     })
     .join('\n');
     
-  const particularTexto = aceitaParticular
-    ? 'a clínica atende particular'
-    : 'a clínica NÃO atende particular, apenas convênios';
-
   return `
 Nome da clínica: ${config.dadosGerais.nomeClinica}
 Especialidades: ${especialidadesTexto}
@@ -113,7 +103,7 @@ Endereço: ${config.dadosGerais.endereco}
 Telefone: ${config.dadosGerais.telefonePrincipal}
 Horário de funcionamento: ${horariosTexto}
 Convênios aceitos: ${config.convenios.join(', ')}
-Consulta particular: ${particularTexto}
+Consulta particular: a clínica atende particular
 
 Mensagem de boas-vindas padrão: ${config.mensagensBot.boasVindas}
 Mensagem fora do horário: ${config.mensagensBot.foraHorario}

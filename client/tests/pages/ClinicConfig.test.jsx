@@ -12,11 +12,8 @@ vi.mock('../../src/api/clinicConfigApi', () => ({
 const configBase = () => ({
   dadosGerais: {
     nomeClinica: 'Clínica Doutor Ortopedia',
-    cnpj: '',
     telefonePrincipal: '',
-    whatsappAtendimento: '',
     endereco: '',
-    site: '',
   },
   horarios: [],
   convenios: ['Amil'],
@@ -24,7 +21,6 @@ const configBase = () => ({
   medicos: [{ nome: 'Dr. Ricardo', especialidade: 'Ortopedia', valorConsulta: 250 }],
   preparoExames: [],
   mensagensBot: { boasVindas: '', foraHorario: '' },
-  avancado: {},
 });
 
 async function abrirSecao(nome) {
@@ -72,6 +68,22 @@ describe('ClinicConfig', () => {
     expect(screen.getByLabelText('Valor da consulta de Dr. Paulo')).toHaveValue(300);
   });
 
+  it('adiciona um médico com CRM e permite editar o CRM depois', async () => {
+    render(<ClinicConfig />);
+    await screen.findByText('Configurações da clínica');
+    await abrirSecao('Especialidades e médicos');
+
+    await userEvent.type(screen.getByPlaceholderText('Nome do médico...'), 'Dr. Paulo');
+    await userEvent.type(screen.getAllByPlaceholderText('CRM/UF 00000').at(-1), 'CRM/SC 555');
+    await userEvent.click(screen.getAllByRole('button', { name: /Adicionar/ })[1]);
+
+    const campo = screen.getByLabelText('CRM de Dr. Paulo');
+    expect(campo).toHaveValue('CRM/SC 555');
+
+    fireEvent.change(campo, { target: { value: 'CRM/SC 777' } });
+    expect(screen.getByLabelText('CRM de Dr. Paulo')).toHaveValue('CRM/SC 777');
+  });
+
   it('adiciona um médico sem valor quando o campo fica vazio', async () => {
     render(<ClinicConfig />);
     await screen.findByText('Configurações da clínica');
@@ -96,7 +108,7 @@ describe('ClinicConfig', () => {
     expect(campo).toHaveValue(null);
   });
 
-  it('envia na hora de salvar o valor e a opção de consulta particular', async () => {
+  it('envia na hora de salvar o valor da consulta', async () => {
     render(<ClinicConfig />);
     await screen.findByText('Configurações da clínica');
 
@@ -105,14 +117,10 @@ describe('ClinicConfig', () => {
       target: { value: '500' },
     });
 
-    await abrirSecao('Convênios');
-    await userEvent.click(screen.getByRole('button', { name: 'toggle' }));
-
     await userEvent.click(screen.getByRole('button', { name: /Salvar alterações/ }));
 
     expect(saveClinicConfig).toHaveBeenCalledWith(
       expect.objectContaining({
-        aceitaParticular: false,
         medicos: [expect.objectContaining({ nome: 'Dr. Ricardo', valorConsulta: 500 })],
       })
     );

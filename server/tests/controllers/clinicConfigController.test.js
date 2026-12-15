@@ -84,7 +84,7 @@ describe('updateConfig', () => {
     ClinicConfig.findOneAndUpdate.mockResolvedValue({});
     const body = {
       dadosGerais: { a: 1 }, horarios: [{ dia: 'Seg' }], convenios: ['Unimed'],
-      preparoExames: [{ nome: 'x' }], mensagensBot: { boasVindas: 'Oi' }, avancado: { b: 2 },
+      preparoExames: [{ nome: 'x' }], mensagensBot: { boasVindas: 'Oi' },
     };
     await updateConfig({ body }, criarRes());
     expect(ClinicConfig.findOneAndUpdate.mock.calls[0][1].$set).toEqual(body);
@@ -97,15 +97,9 @@ describe('updateConfig', () => {
     expect(res.status).toHaveBeenCalledWith(500);
   });
 
-  it('salva aceitaParticular quando o valor é booleano', async () => {
+  it('ignora campos que não fazem parte da configuração', async () => {
     ClinicConfig.findOneAndUpdate.mockResolvedValue({});
-    await updateConfig({ body: { aceitaParticular: false } }, criarRes());
-    expect(ClinicConfig.findOneAndUpdate.mock.calls[0][1].$set).toEqual({ aceitaParticular: false });
-  });
-
-  it('ignora aceitaParticular quando não é booleano', async () => {
-    ClinicConfig.findOneAndUpdate.mockResolvedValue({});
-    await updateConfig({ body: { aceitaParticular: 'sim' } }, criarRes());
+    await updateConfig({ body: { avancado: { a: 1 }, aceitaParticular: false } }, criarRes());
     expect(ClinicConfig.findOneAndUpdate.mock.calls[0][1].$set).toEqual({});
   });
 });
@@ -167,13 +161,5 @@ describe('buildContextoParaIA', () => {
     expect(texto).toContain('- Dra. Ana (Cardiologia): consulta particular valor não informado');
     expect(texto).toContain('- Dr. Paulo: consulta particular valor não informado');
     expect(texto).toContain('a clínica atende particular');
-  });
-
-  it('não cita valores quando a clínica não atende particular', async () => {
-    ClinicConfig.findOne.mockResolvedValue(configComMedicos({ aceitaParticular: false }));
-    const texto = await buildContextoParaIA('owner-1');
-    expect(texto).toContain('- Dr. Ricardo (Ortopedia)');
-    expect(texto).not.toContain('R$');
-    expect(texto).toContain('NÃO atende particular');
   });
 });
