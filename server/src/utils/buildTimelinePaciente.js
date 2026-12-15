@@ -6,7 +6,26 @@ const STATUS_CONSULTA = {
   cancelada: { tipo: 'consulta_cancelada', titulo: 'cancelada' }
 };
 
-function buildTimelinePaciente(paciente) {
+const TITULO_RECEITA = {
+  simples: 'Receita simples',
+  controle_especial: 'Receita de controle especial'
+};
+
+function eventoReceita(r) {
+  return {
+    tipo: 'receita',
+    id: String(r._id),
+    titulo: TITULO_RECEITA[r.tipo] || 'Receita',
+    data: r.emitidaEm,
+    detalhe: (r.itens || []).map((i) => i.medicamento).filter(Boolean).join(', '),
+    tags: [r.status === 'cancelada' ? 'cancelada' : null].filter(Boolean),
+    receita: r
+  };
+}
+
+function buildTimelinePaciente(paciente, extras = {}) {
+  const anotacoes = extras.anotacoes || [];
+  const receitas = extras.receitas || [];
   const eventos = [];
 
   eventos.push({
@@ -39,6 +58,29 @@ function buildTimelinePaciente(paciente) {
       tags: [conv.assunto]
     });
   });
+
+  const idsAnotacoes = new Set(anotacoes.map((a) => String(a._id)));
+
+  anotacoes.forEach((a) => {
+    eventos.push({
+      tipo: 'anotacao',
+      id: String(a._id),
+      titulo: 'Anotação da consulta',
+      data: a.criadaEm,
+      detalhe: a.texto,
+      autor: a.autorNome || '',
+      autorId: a.autorId,
+      medico: a.medico || '',
+      especialidade: a.especialidade || '',
+      consultaEm: a.consultaEm || null,
+      editadaEm: a.editadaEm || null,
+      receitas: receitas.filter((r) => String(r.anotacaoId) === String(a._id))
+    });
+  });
+
+  receitas
+    .filter((r) => !r.anotacaoId || !idsAnotacoes.has(String(r.anotacaoId)))
+    .forEach((r) => eventos.push(eventoReceita(r)));
 
   return eventos.sort((a, b) => new Date(b.data) - new Date(a.data));
 }
