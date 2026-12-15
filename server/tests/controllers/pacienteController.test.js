@@ -155,15 +155,63 @@ describe('atualizarPaciente', () => {
     Paciente.findOneAndUpdate.mockResolvedValue({ _id: 'p1' });
     const res = criarRes();
     await atualizarPaciente(
-      { params: { id: 'p1' }, body: { endereco: { rua: 'Rua A' }, ownerId: 'outro', nome: 'X' }, ownerId: 'owner-teste-001' },
+      { params: { id: 'p1' }, body: { endereco: { rua: 'Rua A' }, ownerId: 'outro', consultas: [] }, ownerId: 'owner-teste-001' },
       res
     );
-    expect(Object.keys(Paciente.findOneAndUpdate.mock.calls[0][1].$set)).toEqual(['endereco']);
+    expect(Object.keys(Paciente.findOneAndUpdate.mock.calls[0][1].$set).sort()).toEqual(['cidade', 'endereco']);
+  });
+
+  it('atualiza os dados pessoais, o plano e as observações', async () => {
+    Paciente.findOneAndUpdate.mockResolvedValue({ _id: 'p1' });
+    const res = criarRes();
+    await atualizarPaciente(
+      {
+        params: { id: 'p1' },
+        ownerId: 'o',
+        body: {
+          nome: '  Maria Souza ',
+          dataNascimento: '2004-01-11',
+          telefone: ' 47999999999 ',
+          email: 'maria@x.com',
+          cpf: '123.456.789-00',
+          observacoesInternas: 'Prefere manhã',
+          planoSaude: { operadora: 'Amil', carteirinha: '123', validade: '12/2027' },
+        },
+      },
+      res
+    );
+    const set = Paciente.findOneAndUpdate.mock.calls[0][1].$set;
+    expect(set).toEqual({
+      nome: 'Maria Souza',
+      dataNascimento: new Date('2004-01-11T12:00:00.000Z'),
+      telefone: '47999999999',
+      email: 'maria@x.com',
+      cpf: '123.456.789-00',
+      observacoesInternas: 'Prefere manhã',
+      planoSaude: { operadora: 'Amil', carteirinha: '123', validade: '12/2027' },
+    });
+    expect(res.json).toHaveBeenCalledWith({ _id: 'p1' });
+  });
+
+  it('limpa a data de nascimento quando vem vazia', async () => {
+    Paciente.findOneAndUpdate.mockResolvedValue({ _id: 'p1' });
+    await atualizarPaciente({ params: { id: 'p1' }, ownerId: 'o', body: { dataNascimento: '' } }, criarRes());
+    expect(Paciente.findOneAndUpdate.mock.calls[0][1].$set).toEqual({ dataNascimento: null });
+  });
+
+  it('responde 400 para nome vazio ou data inválida', async () => {
+    const res1 = criarRes();
+    await atualizarPaciente({ params: { id: 'p1' }, ownerId: 'o', body: { nome: '  ' } }, res1);
+    expect(res1.status).toHaveBeenCalledWith(400);
+    const res2 = criarRes();
+    await atualizarPaciente({ params: { id: 'p1' }, ownerId: 'o', body: { dataNascimento: 'abc' } }, res2);
+    expect(res2.status).toHaveBeenCalledWith(400);
+    expect(Paciente.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
   it('responde 400 quando não há campo válido', async () => {
     const res = criarRes();
-    await atualizarPaciente({ params: { id: 'p1' }, body: { nome: 'X' }, ownerId: 'o' }, res);
+    await atualizarPaciente({ params: { id: 'p1' }, body: { consultas: [] }, ownerId: 'o' }, res);
     expect(res.status).toHaveBeenCalledWith(400);
     expect(Paciente.findOneAndUpdate).not.toHaveBeenCalled();
   });
