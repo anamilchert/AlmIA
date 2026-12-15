@@ -27,7 +27,7 @@ function horaDe(data) {
 
 function CadastroPaciente({ nomeInicial, onCadastrado, onFechar }) {
   const [form, setForm] = useState({
-    nome: nomeInicial || '', telefone: '', dataNascimento: '', email: ''
+    nome: nomeInicial || '', telefone: '', dataNascimento: '', email: '', endereco: ''
   });
   const [erro, setErro] = useState(null);
   const [salvando, setSalvando] = useState(false);
@@ -48,7 +48,8 @@ function CadastroPaciente({ nomeInicial, onCadastrado, onFechar }) {
       const dados = {
         nome: form.nome.trim(),
         telefone: form.telefone.trim(),
-        email: form.email.trim()
+        email: form.email.trim(),
+        endereco: form.endereco.trim()
       };
       if (form.dataNascimento) dados.dataNascimento = form.dataNascimento;
       const novo = await criarPaciente(dados);
@@ -89,6 +90,11 @@ function CadastroPaciente({ nomeInicial, onCadastrado, onFechar }) {
               <input type="email" value={form.email} onChange={(e) => mudar('email', e.target.value)} />
             </label>
           </div>
+          <label className="mdl-campo">
+            <span>Endereço</span>
+            <input value={form.endereco} onChange={(e) => mudar('endereco', e.target.value)}
+              placeholder="Rua, número, bairro, cidade" maxLength={300} />
+          </label>
           {erro && <div className="mdl-erro">{erro}</div>}
         </div>
         <div className="mdl-rodape">
