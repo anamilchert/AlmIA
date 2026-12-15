@@ -7,6 +7,8 @@ jest.mock('../../src/models/Paciente', () => ({
   findOneAndUpdate: jest.fn(),
 }));
 jest.mock('../../src/models/Conversa', () => ({ updateMany: jest.fn() }));
+jest.mock('../../src/models/Anotacao', () => ({ find: jest.fn() }));
+jest.mock('../../src/models/Receita', () => ({ find: jest.fn() }));
 jest.mock('../../src/utils/buildTimelinePaciente', () => jest.fn());
 jest.mock('xlsx', () => ({
   read: jest.fn(),
@@ -16,6 +18,8 @@ jest.mock('xlsx', () => ({
 const XLSX = require('xlsx');
 const Paciente = require('../../src/models/Paciente');
 const Conversa = require('../../src/models/Conversa');
+const Anotacao = require('../../src/models/Anotacao');
+const Receita = require('../../src/models/Receita');
 const buildTimelinePaciente = require('../../src/utils/buildTimelinePaciente');
 const {
   listarPacientes,
@@ -70,6 +74,7 @@ describe('obterPaciente', () => {
       conversasResumo: [{ duracaoMinutos: 5 }, { duracaoMinutos: null }],
     };
     Paciente.findOne.mockResolvedValue(paciente);
+    Receita.find.mockReturnValue({ lean: jest.fn().mockResolvedValue([]) });
     buildTimelinePaciente.mockReturnValue(['evento']);
     const res = criarRes();
 
@@ -80,6 +85,34 @@ describe('obterPaciente', () => {
       timeline: ['evento'],
       stats: { consultas: 3, conversas: 2, especialidades: 2, emAberto: 1 },
     });
+  });
+
+  it('inclui anotações e receitas na linha do tempo do gestor', async () => {
+    const paciente = { _id: 'p1', consultas: [], conversasResumo: [] };
+    const anotacoes = [{ _id: 'a1', texto: 'Dor no joelho' }];
+    const receitas = [{ _id: 'r1', anotacaoId: 'a1' }];
+    Paciente.findOne.mockResolvedValue(paciente);
+    Anotacao.find.mockReturnValue({ lean: jest.fn().mockResolvedValue(anotacoes) });
+    Receita.find.mockReturnValue({ lean: jest.fn().mockResolvedValue(receitas) });
+    buildTimelinePaciente.mockReturnValue([]);
+
+    await obterPaciente({ params: { id: 'p1' }, ownerId: 'o1', papel: 'gestor' }, criarRes());
+
+    expect(Anotacao.find).toHaveBeenCalledWith({ ownerId: 'o1', pacienteId: 'p1' });
+    expect(Receita.find).toHaveBeenCalledWith({ ownerId: 'o1', pacienteId: 'p1' });
+    expect(buildTimelinePaciente).toHaveBeenCalledWith(paciente, { anotacoes, receitas });
+  });
+
+  it('não entrega as anotações clínicas para a recepção', async () => {
+    const paciente = { _id: 'p1', consultas: [], conversasResumo: [] };
+    Paciente.findOne.mockResolvedValue(paciente);
+    Receita.find.mockReturnValue({ lean: jest.fn().mockResolvedValue([]) });
+    buildTimelinePaciente.mockReturnValue([]);
+
+    await obterPaciente({ params: { id: 'p1' }, ownerId: 'o1', papel: 'recepcao' }, criarRes());
+
+    expect(Anotacao.find).not.toHaveBeenCalled();
+    expect(buildTimelinePaciente).toHaveBeenCalledWith(paciente, { anotacoes: [], receitas: [] });
   });
 
   it('retorna 404 quando não encontra', async () => {
