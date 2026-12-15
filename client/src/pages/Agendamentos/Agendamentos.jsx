@@ -266,7 +266,7 @@ export default function Agendamentos() {
                     {STATUS_LABEL[a.status] || a.status}
                   </span>
 
-                  {ehGestor && a.status !== 'cancelado' && (
+                  {ehGestor && a.status !== 'cancelado' && new Date(a.data) > new Date() && (
                     <button className="agenda-atender" onClick={() => atender(a)}
                       aria-label={`Atender ${a.nome}`}>
                       <Stethoscope size={14} /> Atender
