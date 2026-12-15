@@ -3,9 +3,11 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   Calendar, Phone, Mail, MapPin, IdCard, Building2,
   FileCheck, CalendarCheck, UserPlus, UserCheck, Stethoscope, MessagesSquare,
-  CalendarX, XCircle, Pencil, Check, X
+  CalendarX, XCircle, Pencil
 } from 'lucide-react';
 import { obterPaciente, atualizarPaciente } from '../../api/pacienteApi';
+import EnderecoFields from '../../Components/EnderecoFields/EnderecoFields';
+import { ENDERECO_VAZIO, enderecoVazio, formatarEndereco } from '../../utils/endereco';
 import './HistoricoPaciente.css';
 
 const ICONE_EVENTO = {
@@ -53,7 +55,7 @@ export default function HistoricoPaciente() {
   const [aba, setAba] = useState('timeline');
   const [carregando, setCarregando] = useState(true);
   const [editandoEndereco, setEditandoEndereco] = useState(false);
-  const [enderecoRascunho, setEnderecoRascunho] = useState('');
+  const [enderecoRascunho, setEnderecoRascunho] = useState(ENDERECO_VAZIO);
   const [salvandoEndereco, setSalvandoEndereco] = useState(false);
   const [erroEndereco, setErroEndereco] = useState(null);
 
@@ -66,7 +68,7 @@ export default function HistoricoPaciente() {
   }, [id]);
 
   function iniciarEdicaoEndereco() {
-    setEnderecoRascunho(dados.paciente.endereco || '');
+    setEnderecoRascunho({ ...ENDERECO_VAZIO, ...(dados.paciente.endereco || {}) });
     setErroEndereco(null);
     setEditandoEndereco(true);
   }
@@ -76,7 +78,10 @@ export default function HistoricoPaciente() {
     setErroEndereco(null);
     try {
       const atualizado = await atualizarPaciente(id, { endereco: enderecoRascunho });
-      setDados((d) => ({ ...d, paciente: { ...d.paciente, endereco: atualizado.endereco } }));
+      setDados((d) => ({
+        ...d,
+        paciente: { ...d.paciente, endereco: atualizado.endereco, cidade: atualizado.cidade ?? d.paciente.cidade }
+      }));
       setEditandoEndereco(false);
     } catch (err) {
       setErroEndereco(err.message);
@@ -132,38 +137,33 @@ export default function HistoricoPaciente() {
             {paciente.email && (
               <div className="ps-row"><Mail size={14} /><span>E-mail</span><strong>{paciente.email}</strong></div>
             )}
-            {paciente.cidade && (
+            {paciente.cidade && enderecoVazio(paciente.endereco) && (
               <div className="ps-row"><MapPin size={14} /><span>Cidade</span><strong>{paciente.cidade}</strong></div>
             )}
             <div className="ps-row ps-endereco">
               <MapPin size={14} /><span>Endereço</span>
-              {editandoEndereco ? (
-                <div className="ps-edit">
-                  <input
-                    value={enderecoRascunho}
-                    maxLength={300}
-                    autoFocus
-                    aria-label="Endereço do paciente"
-                    placeholder="Rua, número, bairro, cidade"
-                    onChange={(e) => setEnderecoRascunho(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && salvarEndereco()}
-                  />
-                  <button type="button" onClick={salvarEndereco} disabled={salvandoEndereco} aria-label="Salvar endereço">
-                    <Check size={14} />
-                  </button>
-                  <button type="button" onClick={() => setEditandoEndereco(false)} aria-label="Cancelar edição">
-                    <X size={14} />
-                  </button>
-                </div>
-              ) : (
+              {!editandoEndereco && (
                 <>
-                  <strong>{paciente.endereco || 'Não cadastrado'}</strong>
+                  <strong>{enderecoVazio(paciente.endereco) ? 'Não cadastrado' : formatarEndereco(paciente.endereco)}</strong>
                   <button type="button" className="ps-lapis" onClick={iniciarEdicaoEndereco} aria-label="Editar endereço">
                     <Pencil size={12} />
                   </button>
                 </>
               )}
             </div>
+            {editandoEndereco && (
+              <div className="ps-edit-endereco">
+                <EnderecoFields idPrefix="perfil-end" compacto value={enderecoRascunho} onChange={setEnderecoRascunho} />
+                <div className="ps-edit-acoes">
+                  <button type="button" className="ps-btn" onClick={() => setEditandoEndereco(false)}>
+                    Cancelar
+                  </button>
+                  <button type="button" className="ps-btn ps-btn-primario" onClick={salvarEndereco} disabled={salvandoEndereco}>
+                    {salvandoEndereco ? 'Salvando...' : 'Salvar endereço'}
+                  </button>
+                </div>
+              </div>
+            )}
             {erroEndereco && <div className="ps-erro">{erroEndereco}</div>}
             {paciente.cpf && (
               <div className="ps-row"><IdCard size={14} /><span>CPF</span><strong>{paciente.cpf}</strong></div>
