@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 describe('models', () => {
   it.each([
     'Agendamento',
+    'Anotacao',
     'ClinicConfig',
     'Conversa',
     'Paciente',
