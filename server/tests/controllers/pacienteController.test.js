@@ -10,6 +10,7 @@ jest.mock('../../src/models/Conversa', () => ({ updateMany: jest.fn() }));
 jest.mock('../../src/models/Anotacao', () => ({ find: jest.fn() }));
 jest.mock('../../src/models/Receita', () => ({ find: jest.fn() }));
 jest.mock('../../src/models/Atestado', () => ({ find: jest.fn() }));
+jest.mock('../../src/models/Agendamento', () => ({ findOne: jest.fn() }));
 jest.mock('../../src/utils/buildTimelinePaciente', () => jest.fn());
 jest.mock('xlsx', () => ({
   read: jest.fn(),
@@ -22,6 +23,7 @@ const Conversa = require('../../src/models/Conversa');
 const Anotacao = require('../../src/models/Anotacao');
 const Receita = require('../../src/models/Receita');
 const Atestado = require('../../src/models/Atestado');
+const Agendamento = require('../../src/models/Agendamento');
 const buildTimelinePaciente = require('../../src/utils/buildTimelinePaciente');
 const {
   listarPacientes,
@@ -120,6 +122,67 @@ describe('obterPaciente', () => {
 
     expect(Anotacao.find).not.toHaveBeenCalled();
     expect(buildTimelinePaciente).toHaveBeenCalledWith(paciente, { anotacoes: [], receitas: [], atestados: [] });
+  });
+
+  describe('com ?agendamento', () => {
+    const paciente = { _id: 'p1', consultas: [], conversasResumo: [] };
+
+    function prepararListas() {
+      Anotacao.find.mockReturnValue({ lean: jest.fn().mockResolvedValue([]) });
+      Receita.find.mockReturnValue({ lean: jest.fn().mockResolvedValue([]) });
+      Atestado.find.mockReturnValue({ lean: jest.fn().mockResolvedValue([]) });
+      buildTimelinePaciente.mockReturnValue([]);
+      Paciente.findOne.mockResolvedValue(paciente);
+    }
+
+    function leanDe(valor) {
+      return { lean: jest.fn().mockReturnValue({ catch: jest.fn().mockResolvedValue(valor) }) };
+    }
+
+    it('devolve o médico e a especialidade da consulta do próprio paciente', async () => {
+      prepararListas();
+      Agendamento.findOne.mockReturnValue(
+        leanDe({ _id: 'ag1', pacienteId: 'p1', medico: 'Dr. Ricardo', especialidade: 'Ortopedia', data: 'D' })
+      );
+      const res = criarRes();
+
+      await obterPaciente({ params: { id: 'p1' }, query: { agendamento: 'ag1' }, ownerId: 'o1', papel: 'gestor' }, res);
+
+      expect(Agendamento.findOne).toHaveBeenCalledWith({ _id: 'ag1', ownerId: 'o1' });
+      expect(res.json.mock.calls[0][0].agendamento).toEqual({
+        _id: 'ag1', medico: 'Dr. Ricardo', especialidade: 'Ortopedia', data: 'D',
+      });
+    });
+
+    it('ignora a consulta de outro paciente', async () => {
+      prepararListas();
+      Agendamento.findOne.mockReturnValue(leanDe({ _id: 'ag1', pacienteId: 'p9', medico: 'Dr. X' }));
+      const res = criarRes();
+
+      await obterPaciente({ params: { id: 'p1' }, query: { agendamento: 'ag1' }, ownerId: 'o1', papel: 'gestor' }, res);
+
+      expect(res.json.mock.calls[0][0].agendamento).toBeNull();
+    });
+
+    it('devolve null quando a consulta não existe ou o id é inválido', async () => {
+      prepararListas();
+      Agendamento.findOne.mockReturnValue(leanDe(null));
+      const res = criarRes();
+
+      await obterPaciente({ params: { id: 'p1' }, query: { agendamento: 'lixo' }, ownerId: 'o1', papel: 'gestor' }, res);
+
+      expect(res.json.mock.calls[0][0].agendamento).toBeNull();
+    });
+
+    it('sem o parâmetro não consulta nem devolve agendamento', async () => {
+      prepararListas();
+      const res = criarRes();
+
+      await obterPaciente({ params: { id: 'p1' }, query: {}, ownerId: 'o1', papel: 'gestor' }, res);
+
+      expect(Agendamento.findOne).not.toHaveBeenCalled();
+      expect(res.json.mock.calls[0][0]).not.toHaveProperty('agendamento');
+    });
   });
 
   it('retorna 404 quando não encontra', async () => {
