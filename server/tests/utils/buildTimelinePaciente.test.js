@@ -89,6 +89,14 @@ describe('buildTimelinePaciente', () => {
       });
     });
 
+    it('expõe a consulta da agenda a que a anotação pertence', () => {
+      const ligada = { ...anotacao, agendamentoId: 'ag1' };
+      const evento = buildTimelinePaciente(base, { anotacoes: [ligada] }).find((e) => e.tipo === 'anotacao');
+      expect(evento.agendamentoId).toBe('ag1');
+      const solta = buildTimelinePaciente(base, { anotacoes: [anotacao] }).find((e) => e.tipo === 'anotacao');
+      expect(solta.agendamentoId).toBeNull();
+    });
+
     it('agrupa as receitas ligadas dentro da anotação, sem duplicar na linha do tempo', () => {
       const timeline = buildTimelinePaciente(base, { anotacoes: [anotacao], receitas: [receitaLigada] });
       expect(timeline.find((e) => e.tipo === 'anotacao').receitas).toEqual([receitaLigada]);
