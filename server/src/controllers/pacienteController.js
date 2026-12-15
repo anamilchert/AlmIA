@@ -115,6 +115,7 @@ async function importarPacientes(req, res) {
         telefone: l.telefone ? String(l.telefone).trim() : '',
         dataNascimento: l.dataNascimento ? new Date(l.dataNascimento) : undefined,
         cidade: l.cidade || '',
+        endereco: l.endereco ? String(l.endereco).trim().slice(0, 300) : '',
         email: l.email || '',
         planoSaude: l.operadora ? { operadora: l.operadora } : undefined
       }));
