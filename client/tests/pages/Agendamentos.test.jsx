@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import Agendamentos from '../../src/pages/Agendamentos/Agendamentos';
 import { listarAgendamentos, obterPacienteDoAgendamento } from '../../src/api/agendamentoApi';
+import { getClinicConfig } from '../../src/api/clinicConfigApi';
 import { useAuth } from '../../src/context/AuthContext';
 
 vi.mock('../../src/api/agendamentoApi', () => ({
@@ -18,7 +19,7 @@ vi.mock('../../src/api/clinicConfigApi', () => ({ getClinicConfig: vi.fn() }));
 vi.mock('../../src/context/AuthContext', () => ({ useAuth: vi.fn() }));
 
 const futuro = new Date(Date.now() + 3600 * 1000).toISOString();
-const passado = new Date(Date.now() - 3600 * 1000).toISOString();
+const passado = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString();
 
 const agendamentos = [
   { _id: 'ag1', nome: 'Ana Souza', especialidade: 'Ortopedia', medico: 'Dr. Ricardo', data: futuro, status: 'confirmado' },
@@ -46,6 +47,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   listarAgendamentos.mockResolvedValue(agendamentos);
   useAuth.mockReturnValue({ usuario: { id: 'u1', papel: 'gestor' } });
+  getClinicConfig.mockResolvedValue({ horarios: [] });
 });
 
 describe('Agendamentos — atender', () => {
@@ -65,7 +67,40 @@ describe('Agendamentos — atender', () => {
     expect(screen.queryByRole('button', { name: 'Atender Bia Lima' })).not.toBeInTheDocument();
   });
 
-  it('não mostra Atender quando a data e o horário já passaram', async () => {
+  it('mantém Atender até o fim do expediente do dia', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 9, 15, 0, 0));
+    const nomes = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    getClinicConfig.mockResolvedValue({
+      horarios: nomes.map((dia) => ({ dia, ativo: true, abertura: '07:00', fechamento: '18:00' })),
+    });
+    listarAgendamentos.mockResolvedValue([
+      { _id: 'ag9', nome: 'Gustavo Socha', especialidade: 'Ortopedia', medico: 'Dr. Ricardo', data: new Date(2026, 11, 9, 8, 0, 0).toISOString(), status: 'concluido' },
+    ]);
+    renderizar();
+
+    expect(await screen.findByRole('button', { name: 'Atender Gustavo Socha' })).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('esconde Atender depois do fim do expediente do dia', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 9, 19, 0, 0));
+    const nomes = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    getClinicConfig.mockResolvedValue({
+      horarios: nomes.map((dia) => ({ dia, ativo: true, abertura: '07:00', fechamento: '18:00' })),
+    });
+    listarAgendamentos.mockResolvedValue([
+      { _id: 'ag9', nome: 'Gustavo Socha', especialidade: 'Ortopedia', medico: 'Dr. Ricardo', data: new Date(2026, 11, 9, 8, 0, 0).toISOString(), status: 'concluido' },
+    ]);
+    renderizar();
+
+    await screen.findByText('Gustavo Socha');
+    expect(screen.queryByRole('button', { name: 'Atender Gustavo Socha' })).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('não mostra Atender em consulta de dias anteriores', async () => {
     renderizar();
     await screen.findByText('Caio Reis');
     expect(screen.queryByRole('button', { name: 'Atender Caio Reis' })).not.toBeInTheDocument();
