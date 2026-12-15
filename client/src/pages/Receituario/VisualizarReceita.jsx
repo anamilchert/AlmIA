@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Printer } from 'lucide-react';
 import { getClinicConfig } from '../../api/clinicConfigApi';
+import { formatarEndereco } from '../../utils/endereco';
 
 const TITULOS = { simples: 'Receituário', controle_especial: 'Receita de controle especial' };
 
@@ -29,10 +30,10 @@ function Via({ receita, clinica, rotulo = '', retida = false }) {
           <dt>Paciente</dt>
           <dd>{receita.pacienteNome}</dd>
         </div>
-        {receita.pacienteEndereco && (
+        {formatarEndereco(receita.pacienteEndereco) && (
           <div>
             <dt>Endereço</dt>
-            <dd>{receita.pacienteEndereco}</dd>
+            <dd>{formatarEndereco(receita.pacienteEndereco)}</dd>
           </div>
         )}
       </dl>
