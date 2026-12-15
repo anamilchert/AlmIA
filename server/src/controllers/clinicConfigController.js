@@ -32,7 +32,6 @@ exports.updateConfig = async (req, res) => {
       medicos,
       preparoExames,
       mensagensBot,
-      avancado,
     } = req.body;
 
     const updated = await ClinicConfig.findOneAndUpdate(
@@ -47,7 +46,6 @@ exports.updateConfig = async (req, res) => {
           ...(medicos && { medicos }),
           ...(preparoExames && { preparoExames }),
           ...(mensagensBot && { mensagensBot }),
-          ...(avancado && { avancado }),
         },
       },
       { new: true, upsert: true, runValidators: true }
@@ -64,9 +62,12 @@ exports.buildContextoParaIA = async (ownerId) => {
   const config = await ClinicConfig.findOne({ owner: ownerId });
   if (!config) return '';
 
-  const horariosTexto = config.horarios
+    const horariosTexto = config.horarios
     .filter((h) => h.ativo)
-    .map((h) => `${h.dia}: ${h.abertura}–${h.fechamento}`)
+    .map((h) => {
+      const pausas = (h.intervalos || []).map((i) => `${i.inicio}–${i.fim}`).join(' e ');
+      return `${h.dia}: ${h.abertura}–${h.fechamento}${pausas ? ` (intervalo ${pausas})` : ''}`;
+    })
     .join(', ');
 
   const exemplosPreparo = config.preparoExames

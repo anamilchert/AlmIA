@@ -5,14 +5,33 @@ import { criarAgendamento } from '../../api/agendamentoApi';
 import { getClinicConfig } from '../../api/clinicConfigApi';
 import './ModalAgendamento.css';
 
-const HORARIOS = [];
-for (let h = 8; h < 18; h++) {
-  HORARIOS.push(`${String(h).padStart(2, '0')}:00`);
-  HORARIOS.push(`${String(h).padStart(2, '0')}:30`);
-}
-
 function pad(n) {
   return String(n).padStart(2, '0');
+}
+
+const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const PASSO_MINUTOS = 30;
+
+function paraMinutos(hora) {
+  const [h, m] = String(hora || '').split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return null;
+  return h * 60 + m;
+}
+
+function gerarHorarios(janela) {
+  if (!janela || !janela.ativo) return [];
+  const inicio = paraMinutos(janela.abertura);
+  const fim = paraMinutos(janela.fechamento);
+  if (inicio === null || fim === null) return [];
+  const pausas = (janela.intervalos ?? [])
+    .map((i) => ({ ini: paraMinutos(i.inicio), fim: paraMinutos(i.fim) }))
+    .filter((i) => i.ini !== null && i.fim !== null);
+  const horarios = [];
+  for (let m = inicio; m + PASSO_MINUTOS <= fim; m += PASSO_MINUTOS) {
+    if (pausas.some((p) => m < p.fim && m + PASSO_MINUTOS > p.ini)) continue;
+    horarios.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
+  }
+  return horarios;
 }
 
 function chaveDia(data) {
@@ -153,6 +172,10 @@ export default function ModalAgendamento({ dataInicial, agendamentos, onFechar, 
   const horaAgora = `${pad(agora.getHours())}:${pad(agora.getMinutes())}`;
   const medicoNorm = medico.trim().toLowerCase();
 
+  const diaSemana = DIAS[new Date(`${data}T12:00:00`).getDay()];
+  const janela = (config.horarios ?? []).find((h) => h.dia === diaSemana);
+  const horariosDoDia = gerarHorarios(janela);
+
   const ocupados = new Set(
     agendamentos
       .filter((a) => a.status !== 'cancelado' && chaveDia(a.data) === data
@@ -194,10 +217,11 @@ export default function ModalAgendamento({ dataInicial, agendamentos, onFechar, 
     }
   }
 
-  const manha = HORARIOS.filter((h) => h < '12:00');
-  const tarde = HORARIOS.filter((h) => h >= '12:00');
+  const manha = horariosDoDia.filter((h) => h < '12:00');
+  const tarde = horariosDoDia.filter((h) => h >= '12:00');
 
-  function renderGrade(titulo, horarios) {
+    function renderGrade(titulo, horarios) {
+    if (!horarios.length) return null;
     return (
       <div className="hora-bloco">
         <div className="hora-titulo">{titulo}</div>
@@ -317,8 +341,14 @@ export default function ModalAgendamento({ dataInicial, agendamentos, onFechar, 
 
           <div className="mdl-campo">
             <span>Horário</span>
-            {renderGrade('Manhã', manha)}
-            {renderGrade('Tarde', tarde)}
+            {horariosDoDia.length === 0 ? (
+              config.horarios && <div className="mdl-dica">A clínica não atende nesse dia.</div>
+            ) : (
+              <>
+                {renderGrade('Manhã', manha)}
+                {renderGrade('Tarde', tarde)}
+              </>
+            )}
           </div>
 
           {erro && <div className="mdl-erro">{erro}</div>}
