@@ -33,6 +33,7 @@ const pacienteSchema = new mongoose.Schema({
   telefone: { type: String, default: '' },
   email: { type: String, default: '' },
   cidade: { type: String, default: '' },
+  endereco: { type: String, default: '', trim: true, maxlength: 300 },
   cpf: { type: String, default: '' },
 
   planoSaude: {
