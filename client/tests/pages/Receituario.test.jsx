@@ -5,6 +5,7 @@ import Receituario from '../../src/pages/Receituario/Receituario';
 import { listarReceitas, criarReceita, cancelarReceita } from '../../src/api/receitaApi';
 import { listarPacientes, atualizarPaciente } from '../../src/api/pacienteApi';
 import { getClinicConfig } from '../../src/api/clinicConfigApi';
+import { buscarCep } from '../../src/api/cepApi';
 import { useAuth } from '../../src/context/AuthContext';
 
 vi.mock('../../src/api/receitaApi', () => ({
@@ -14,7 +15,12 @@ vi.mock('../../src/api/receitaApi', () => ({
 }));
 vi.mock('../../src/api/pacienteApi', () => ({ listarPacientes: vi.fn(), atualizarPaciente: vi.fn() }));
 vi.mock('../../src/api/clinicConfigApi', () => ({ getClinicConfig: vi.fn() }));
+vi.mock('../../src/api/cepApi', () => ({ buscarCep: vi.fn() }));
 vi.mock('../../src/context/AuthContext', () => ({ useAuth: vi.fn() }));
+
+const ENDERECO_B = {
+  cep: '89010-000', rua: 'Rua B', numero: '20', complemento: 'ap 3', bairro: 'Atiradores', cidade: 'Joinville', estado: 'SC',
+};
 
 const item = { medicamento: 'Dipirona 500mg', posologia: '1 comprimido a cada 6 horas', quantidade: '1 caixa' };
 
@@ -25,7 +31,10 @@ const receitas = [
   },
   {
     _id: '2', pacienteNome: 'João Souza', tipo: 'controle_especial', medico: 'Dra. Ana', crm: 'CRM/SC 123',
-    pacienteEndereco: 'Rua A, 10', emitidaEm: '2026-12-11T12:00:00.000Z', validadeAte: '2027-01-10T12:00:00.000Z',
+    pacienteEndereco: {
+      cep: '89201-100', rua: 'Rua A', numero: '10', complemento: '', bairro: 'Centro', cidade: 'Joinville', estado: 'SC',
+    },
+    emitidaEm: '2026-12-11T12:00:00.000Z', validadeAte: '2027-01-10T12:00:00.000Z',
     itens: [item], status: 'emitida',
   },
   {
@@ -43,8 +52,8 @@ beforeEach(() => {
   useAuth.mockReturnValue({ usuario: gestor });
   listarReceitas.mockResolvedValue(receitas);
   listarPacientes.mockResolvedValue([
-    { _id: 'p1', nome: 'Maria Silva', endereco: '' },
-    { _id: 'p2', nome: 'Marcos Lima', endereco: 'Rua B, 20' },
+    { _id: 'p1', nome: 'Maria Silva' },
+    { _id: 'p2', nome: 'Marcos Lima', endereco: ENDERECO_B },
   ]);
   atualizarPaciente.mockResolvedValue({});
   getClinicConfig.mockResolvedValue({
@@ -153,6 +162,7 @@ describe('Receituario', () => {
     expect(await screen.findByText('1ª via — Retida na farmácia')).toBeInTheDocument();
     expect(screen.getByText('2ª via — Paciente')).toBeInTheDocument();
     expect(screen.getAllByText(/válida até/)).toHaveLength(2);
+    expect(screen.getAllByText('Rua A, 10 — Centro — Joinville/SC — CEP 89201-100').length).toBeGreaterThan(0);
   });
 
   it('receita cancelada mostra o motivo e não pode ser impressa', async () => {
@@ -174,7 +184,7 @@ describe('Receituario', () => {
     await userEvent.click(screen.getByRole('button', { name: /Nova receita/ }));
     await userEvent.type(screen.getByPlaceholderText('Buscar paciente...'), 'Mar');
     await userEvent.click(await screen.findByRole('button', { name: 'Maria Silva' }));
-    await userEvent.selectOptions(screen.getByRole('combobox'), 'Dr. Ricardo — Ortopedia');
+    await userEvent.selectOptions(screen.getByLabelText('Médico'), 'Dr. Ricardo — Ortopedia');
     await userEvent.type(screen.getByLabelText('Medicamento 1'), 'Dipirona 500mg');
     await userEvent.type(screen.getByLabelText('Posologia 1'), '1 comprimido a cada 6 horas');
     await userEvent.click(screen.getByRole('button', { name: 'Emitir receita' }));
@@ -185,7 +195,7 @@ describe('Receituario', () => {
         tipo: 'simples',
         medico: 'Dr. Ricardo',
         crm: 'CRM/SC 111',
-        pacienteEndereco: '',
+        pacienteEndereco: expect.objectContaining({ rua: '', cidade: '' }),
         itens: [{ medicamento: 'Dipirona 500mg', posologia: '1 comprimido a cada 6 horas', quantidade: '' }],
       })
     );
@@ -221,7 +231,7 @@ describe('Receituario', () => {
     await screen.findByText('João Souza');
 
     await userEvent.click(screen.getByRole('button', { name: /Nova receita/ }));
-    const combo = screen.getByRole('combobox');
+    const combo = screen.getByLabelText('Médico');
 
     await userEvent.selectOptions(combo, 'Dr. Ricardo — Ortopedia');
     expect(screen.getByPlaceholderText('CRM/UF 00000')).toHaveValue('CRM/SC 111');
@@ -239,10 +249,16 @@ describe('Receituario', () => {
     await userEvent.type(screen.getByPlaceholderText('Buscar paciente...'), 'Marc');
     await userEvent.click(await screen.findByRole('button', { name: 'Marcos Lima' }));
 
-    expect(screen.getByLabelText('Endereço do paciente')).toHaveValue('Rua B, 20');
+    expect(screen.getByLabelText('CEP')).toHaveValue('89010-000');
+    expect(screen.getByLabelText('Rua')).toHaveValue('Rua B');
+    expect(screen.getByLabelText('Número')).toHaveValue('20');
+    expect(screen.getByLabelText('Bairro')).toHaveValue('Atiradores');
+    expect(screen.getByLabelText('Cidade')).toHaveValue('Joinville');
+    expect(screen.getByLabelText('Estado')).toHaveValue('SC');
   });
 
-  it('paciente sem endereço: digita na hora e salva no cadastro', async () => {
+  it('paciente sem endereço: busca pelo CEP, completa o número e salva no cadastro', async () => {
+    buscarCep.mockResolvedValue({ rua: 'Rua C', bairro: 'Centro', cidade: 'Joinville', estado: 'SC' });
     criarReceita.mockResolvedValue({ ...receitas[0], _id: '10' });
     render(<Receituario />);
     await screen.findByText('João Souza');
@@ -251,19 +267,28 @@ describe('Receituario', () => {
     await userEvent.type(screen.getByPlaceholderText('Buscar paciente...'), 'Mar');
     await userEvent.click(await screen.findByRole('button', { name: 'Maria Silva' }));
 
-    expect(screen.getByLabelText('Endereço do paciente')).toHaveValue('');
-    expect(screen.getByText('Este paciente não tem endereço cadastrado. Digite aqui.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Rua')).toHaveValue('');
+    expect(screen.getByText(/não tem endereço cadastrado/)).toBeInTheDocument();
 
-    await userEvent.type(screen.getByLabelText('Endereço do paciente'), 'Rua C, 30');
+    await userEvent.type(screen.getByLabelText('CEP'), '89201100');
+    await waitFor(() => expect(screen.getByLabelText('Rua')).toHaveValue('Rua C'));
+    expect(buscarCep).toHaveBeenCalledWith('89201-100');
+    expect(screen.getByLabelText('Bairro')).toHaveValue('Centro');
+    expect(screen.getByLabelText('Estado')).toHaveValue('SC');
+
+    await userEvent.type(screen.getByLabelText('Número'), '30');
     expect(screen.getByLabelText('Salvar este endereço no cadastro do paciente')).toBeChecked();
 
-    await userEvent.selectOptions(screen.getByRole('combobox'), 'Dr. Ricardo — Ortopedia');
+    await userEvent.selectOptions(screen.getByLabelText('Médico'), 'Dr. Ricardo — Ortopedia');
     await userEvent.type(screen.getByLabelText('Medicamento 1'), 'Dipirona 500mg');
     await userEvent.type(screen.getByLabelText('Posologia 1'), '1 comprimido a cada 6 horas');
     await userEvent.click(screen.getByRole('button', { name: 'Emitir receita' }));
 
-    expect(criarReceita).toHaveBeenCalledWith(expect.objectContaining({ pacienteEndereco: 'Rua C, 30' }));
-    await waitFor(() => expect(atualizarPaciente).toHaveBeenCalledWith('p1', { endereco: 'Rua C, 30' }));
+    const esperado = expect.objectContaining({
+      cep: '89201-100', rua: 'Rua C', numero: '30', bairro: 'Centro', cidade: 'Joinville', estado: 'SC',
+    });
+    expect(criarReceita).toHaveBeenCalledWith(expect.objectContaining({ pacienteEndereco: esperado }));
+    await waitFor(() => expect(atualizarPaciente).toHaveBeenCalledWith('p1', { endereco: esperado }));
   });
 
   it('não altera o cadastro quando o endereço salvo é mantido', async () => {
@@ -274,35 +299,59 @@ describe('Receituario', () => {
     await userEvent.click(screen.getByRole('button', { name: /Nova receita/ }));
     await userEvent.type(screen.getByPlaceholderText('Buscar paciente...'), 'Marc');
     await userEvent.click(await screen.findByRole('button', { name: 'Marcos Lima' }));
-    await userEvent.selectOptions(screen.getByRole('combobox'), 'Dr. Ricardo — Ortopedia');
+    await userEvent.selectOptions(screen.getByLabelText('Médico'), 'Dr. Ricardo — Ortopedia');
     await userEvent.type(screen.getByLabelText('Medicamento 1'), 'Dipirona 500mg');
     await userEvent.type(screen.getByLabelText('Posologia 1'), '1 comprimido a cada 6 horas');
     await userEvent.click(screen.getByRole('button', { name: 'Emitir receita' }));
 
-    expect(criarReceita).toHaveBeenCalledWith(expect.objectContaining({ pacienteEndereco: 'Rua B, 20' }));
+    expect(criarReceita).toHaveBeenCalledWith(
+      expect.objectContaining({ pacienteEndereco: expect.objectContaining({ rua: 'Rua B', numero: '20' }) })
+    );
     expect(atualizarPaciente).not.toHaveBeenCalled();
   });
 
-  it('controle especial avisa que o endereço é obrigatório e envia o endereço', async () => {
-    criarReceita.mockRejectedValue(new Error('O CRM do médico é obrigatório na receita de controle especial.'));
+  it('controle especial não emite com endereço incompleto', async () => {
     render(<Receituario />);
     await screen.findByText('João Souza');
 
     await userEvent.click(screen.getByRole('button', { name: /Nova receita/ }));
-    expect(screen.getByText('Endereço do paciente')).toBeInTheDocument();
-
     const modal = screen.getByRole('heading', { name: 'Nova receita' }).closest('form');
     await userEvent.click(within(modal).getByRole('button', { name: 'Controle especial' }));
     expect(screen.getByText('Endereço do paciente (obrigatório)')).toBeInTheDocument();
 
     await userEvent.type(screen.getByPlaceholderText('Buscar paciente...'), 'Mar');
     await userEvent.click(await screen.findByRole('button', { name: 'Maria Silva' }));
-    await userEvent.type(screen.getByLabelText('Endereço do paciente (obrigatório)'), 'Rua A, 10');
-    await userEvent.selectOptions(screen.getByRole('combobox'), 'Dr. Ricardo — Ortopedia');
+    await userEvent.selectOptions(screen.getByLabelText('Médico'), 'Dr. Ricardo — Ortopedia');
+    await userEvent.type(screen.getByLabelText('Rua'), 'Rua A');
+    await userEvent.click(screen.getByRole('button', { name: 'Emitir receita' }));
+
+    expect(await screen.findByText('Preencha rua, número, cidade e estado do paciente.')).toBeInTheDocument();
+    expect(criarReceita).not.toHaveBeenCalled();
+  });
+
+  it('controle especial envia o endereço completo', async () => {
+    criarReceita.mockRejectedValue(new Error('O CRM do médico é obrigatório na receita de controle especial.'));
+    render(<Receituario />);
+    await screen.findByText('João Souza');
+
+    await userEvent.click(screen.getByRole('button', { name: /Nova receita/ }));
+    const modal = screen.getByRole('heading', { name: 'Nova receita' }).closest('form');
+    await userEvent.click(within(modal).getByRole('button', { name: 'Controle especial' }));
+
+    await userEvent.type(screen.getByPlaceholderText('Buscar paciente...'), 'Mar');
+    await userEvent.click(await screen.findByRole('button', { name: 'Maria Silva' }));
+    await userEvent.type(screen.getByLabelText('Rua'), 'Rua A');
+    await userEvent.type(screen.getByLabelText('Número'), '10');
+    await userEvent.type(screen.getByLabelText('Cidade'), 'Joinville');
+    await userEvent.selectOptions(screen.getByLabelText('Estado'), 'SC');
+    await userEvent.selectOptions(screen.getByLabelText('Médico'), 'Dr. Ricardo — Ortopedia');
     await userEvent.click(screen.getByRole('button', { name: 'Emitir receita' }));
 
     expect(criarReceita).toHaveBeenCalledWith(
-      expect.objectContaining({ tipo: 'controle_especial', pacienteEndereco: 'Rua A, 10' })
+      expect.objectContaining({
+        tipo: 'controle_especial',
+        pacienteEndereco: expect.objectContaining({ rua: 'Rua A', numero: '10', cidade: 'Joinville', estado: 'SC' }),
+      })
     );
     expect(
       await screen.findByText('O CRM do médico é obrigatório na receita de controle especial.')
