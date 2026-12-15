@@ -54,14 +54,52 @@ async function criarPaciente(req, res) {
   }
 }
 
+function texto(valor, limite) {
+  return String(valor == null ? '' : valor).trim().slice(0, limite);
+}
+
+function lerDataNascimento(valor) {
+  if (valor === '' || valor === null) return { data: null };
+  const bruto = String(valor).trim();
+  const iso = /^\d{4}-\d{2}-\d{2}/.test(bruto) ? `${bruto.slice(0, 10)}T12:00:00.000Z` : bruto;
+  const data = new Date(iso);
+  if (Number.isNaN(data.getTime())) return { erro: 'Data de nascimento inválida.' };
+  return { data };
+}
+
 async function atualizarPaciente(req, res) {
   try {
     const corpo = req.body || {};
     const mudancas = {};
+
+    if (corpo.nome !== undefined) {
+      const nome = texto(corpo.nome, 120);
+      if (!nome) return res.status(400).json({ erro: 'Informe o nome do paciente.' });
+      mudancas.nome = nome;
+    }
+    if (corpo.dataNascimento !== undefined) {
+      const lida = lerDataNascimento(corpo.dataNascimento);
+      if (lida.erro) return res.status(400).json({ erro: lida.erro });
+      mudancas.dataNascimento = lida.data;
+    }
+    if (corpo.telefone !== undefined) mudancas.telefone = texto(corpo.telefone, 30);
+    if (corpo.email !== undefined) mudancas.email = texto(corpo.email, 120);
+    if (corpo.cpf !== undefined) mudancas.cpf = texto(corpo.cpf, 20);
+    if (corpo.observacoesInternas !== undefined) {
+      mudancas.observacoesInternas = texto(corpo.observacoesInternas, 2000);
+    }
+    if (corpo.planoSaude && typeof corpo.planoSaude === 'object') {
+      mudancas.planoSaude = {
+        operadora: texto(corpo.planoSaude.operadora, 80),
+        carteirinha: texto(corpo.planoSaude.carteirinha, 80),
+        validade: texto(corpo.planoSaude.validade, 20)
+      };
+    }
     if (corpo.endereco && typeof corpo.endereco === 'object') {
       mudancas.endereco = normalizarEndereco(corpo.endereco);
-      if (mudancas.endereco.cidade) mudancas.cidade = mudancas.endereco.cidade;
+      mudancas.cidade = mudancas.endereco.cidade;
     }
+
     if (!Object.keys(mudancas).length) {
       return res.status(400).json({ erro: 'Nenhum campo válido para atualizar.' });
     }
