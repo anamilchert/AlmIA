@@ -142,27 +142,6 @@
   text-align:right;
 }
 
-.ps-edit{
-  margin-left:auto;
-  display:flex;
-  align-items:center;
-  gap:4px;
-  min-width:0;
-  flex:1;
-}
-
-.ps-edit input{
-  flex:1;
-  min-width:0;
-  border:1px solid var(--gray-200);
-  border-radius:6px;
-  padding:4px 8px;
-  font-size:12px;
-  font-family:inherit;
-  outline:none;
-}
-
-.ps-edit button,
 .ps-lapis{
   background:none;
   border:none;
@@ -172,9 +151,41 @@
   display:flex;
 }
 
-.ps-edit button:hover,
 .ps-lapis:hover{
   color:var(--gray-800);
+}
+
+.ps-edit-endereco{
+  margin:4px 0 12px;
+}
+
+.ps-edit-acoes{
+  display:flex;
+  justify-content:flex-end;
+  gap:8px;
+  margin-top:10px;
+}
+
+.ps-btn{
+  border:1px solid var(--gray-200);
+  background:#fff;
+  color:var(--gray-600);
+  border-radius:8px;
+  padding:6px 12px;
+  font-size:12px;
+  font-weight:600;
+  cursor:pointer;
+}
+
+.ps-btn-primario{
+  background:var(--blue-500);
+  border-color:var(--blue-500);
+  color:#fff;
+}
+
+.ps-btn:disabled{
+  opacity:.6;
+  cursor:default;
 }
 
 .ps-erro{
