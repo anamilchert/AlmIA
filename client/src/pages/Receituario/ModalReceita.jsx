@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { X, Search, Plus, Trash2 } from 'lucide-react';
-import { listarPacientes } from '../../api/pacienteApi';
+import { listarPacientes, atualizarPaciente } from '../../api/pacienteApi';
 import { criarReceita } from '../../api/receitaApi';
 import { getClinicConfig } from '../../api/clinicConfigApi';
 
@@ -12,9 +12,10 @@ export default function ModalReceita({ onFechar, onSalvo }) {
   const [busca, setBusca] = useState('');
   const [paciente, setPaciente] = useState(null);
   const [tipo, setTipo] = useState('simples');
-  const [medico, setMedico] = useState('');
+  const [medicoIdx, setMedicoIdx] = useState('');
   const [crm, setCrm] = useState('');
   const [endereco, setEndereco] = useState('');
+  const [salvarEndereco, setSalvarEndereco] = useState(false);
   const [itens, setItens] = useState([{ ...ITEM_VAZIO }]);
   const [observacoes, setObservacoes] = useState('');
   const [erro, setErro] = useState(null);
@@ -28,6 +29,28 @@ export default function ModalReceita({ onFechar, onSalvo }) {
   }, []);
 
   const controlado = tipo === 'controle_especial';
+  const medicoAtual = medicoIdx === '' ? null : medicos[Number(medicoIdx)];
+  const enderecoCadastrado = (paciente?.endereco || '').trim();
+  const enderecoNovo = endereco.trim() !== '' && endereco.trim() !== enderecoCadastrado;
+
+  function escolherMedico(valor) {
+    setMedicoIdx(valor);
+    const escolhido = valor === '' ? null : medicos[Number(valor)];
+    setCrm(escolhido?.crm || '');
+  }
+
+  function escolherPaciente(p) {
+    setPaciente(p);
+    setBusca('');
+    setEndereco(p.endereco || '');
+    setSalvarEndereco(!(p.endereco || '').trim());
+  }
+
+  function trocarPaciente() {
+    setPaciente(null);
+    setEndereco('');
+    setSalvarEndereco(false);
+  }
 
   const encontrados = busca.trim()
     ? pacientes.filter((p) => p.nome.toLowerCase().includes(busca.toLowerCase())).slice(0, 5)
@@ -48,18 +71,22 @@ export default function ModalReceita({ onFechar, onSalvo }) {
   async function handleSalvar(e) {
     e.preventDefault();
     if (!paciente) return setErro('Escolha o paciente.');
+    if (!medicoAtual) return setErro('Escolha o médico.');
     setErro(null);
     setSalvando(true);
     try {
       const nova = await criarReceita({
         pacienteId: paciente._id,
         tipo,
-        medico,
+        medico: medicoAtual.nome,
         crm,
-        pacienteEndereco: controlado ? endereco : '',
+        pacienteEndereco: endereco,
         itens,
         observacoes,
       });
+      if (salvarEndereco && enderecoNovo) {
+        await atualizarPaciente(paciente._id, { endereco: endereco.trim() }).catch(() => null);
+      }
       onSalvo(nova);
     } catch (err) {
       setErro(err.message);
@@ -109,7 +136,7 @@ export default function ModalReceita({ onFechar, onSalvo }) {
             {paciente ? (
               <div className="rec-escolhido">
                 <strong>{paciente.nome}</strong>
-                <button type="button" className="rec-link" onClick={() => setPaciente(null)}>
+                <button type="button" className="rec-link" onClick={trocarPaciente}>
                   Trocar
                 </button>
               </div>
@@ -133,10 +160,7 @@ export default function ModalReceita({ onFechar, onSalvo }) {
                         type="button"
                         key={p._id}
                         className="rec-busca-opcao"
-                        onClick={() => {
-                          setPaciente(p);
-                          setBusca('');
-                        }}
+                        onClick={() => escolherPaciente(p)}
                       >
                         {p.nome}
                       </button>
@@ -147,35 +171,53 @@ export default function ModalReceita({ onFechar, onSalvo }) {
             )}
           </div>
 
-          {controlado && (
-            <label className="rec-campo">
-              <span>Endereço do paciente</span>
-              <input
-                value={endereco}
-                placeholder="Rua, número, bairro, cidade"
-                onChange={(e) => setEndereco(e.target.value)}
-              />
+          <div className="rec-campo">
+            <label htmlFor="rec-endereco">
+              {controlado ? 'Endereço do paciente (obrigatório)' : 'Endereço do paciente'}
             </label>
-          )}
+            <input
+              id="rec-endereco"
+              value={endereco}
+              placeholder="Rua, número, bairro, cidade"
+              maxLength={300}
+              onChange={(e) => setEndereco(e.target.value)}
+            />
+            {paciente && !enderecoCadastrado && !endereco.trim() && (
+              <div className="rec-dica">Este paciente não tem endereço cadastrado. Digite aqui.</div>
+            )}
+            {paciente && enderecoNovo && (
+              <label className="rec-check">
+                <input
+                  type="checkbox"
+                  checked={salvarEndereco}
+                  onChange={(e) => setSalvarEndereco(e.target.checked)}
+                />
+                Salvar este endereço no cadastro do paciente
+              </label>
+            )}
+          </div>
 
           <div className="rec-linha">
             <label className="rec-campo">
               <span>Médico</span>
-              <input
-                list="rec-medicos"
-                value={medico}
-                placeholder="Nome do médico"
-                onChange={(e) => setMedico(e.target.value)}
-              />
-              <datalist id="rec-medicos">
-                {medicos.map((m) => (
-                  <option key={`${m.nome}-${m.especialidade}`} value={m.nome} />
+              <select value={medicoIdx} onChange={(e) => escolherMedico(e.target.value)}>
+                <option value="">Selecione o médico...</option>
+                {medicos.map((m, i) => (
+                  <option key={`${m.nome}-${m.especialidade}-${i}`} value={i}>
+                    {m.especialidade ? `${m.nome} — ${m.especialidade}` : m.nome}
+                  </option>
                 ))}
-              </datalist>
+              </select>
+              {medicos.length === 0 && (
+                <small className="rec-dica">Cadastre os médicos em Configurações da clínica.</small>
+              )}
             </label>
             <label className="rec-campo">
               <span>{controlado ? 'CRM (obrigatório)' : 'CRM'}</span>
               <input value={crm} placeholder="CRM/UF 00000" onChange={(e) => setCrm(e.target.value)} />
+              {medicoAtual && !medicoAtual.crm && (
+                <small className="rec-dica">Sem CRM no cadastro do médico. Digite aqui.</small>
+              )}
             </label>
           </div>
 
