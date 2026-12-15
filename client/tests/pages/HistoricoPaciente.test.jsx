@@ -3,9 +3,25 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import HistoricoPaciente from '../../src/pages/HistoricoPaciente/HistoricoPaciente';
-import { obterPaciente, atualizarPaciente } from '../../src/api/pacienteApi';
+import { obterPaciente, atualizarPaciente, listarPacientes } from '../../src/api/pacienteApi';
+import { criarAnotacao, atualizarAnotacao, removerAnotacao } from '../../src/api/anotacaoApi';
+import { criarReceita } from '../../src/api/receitaApi';
+import { getClinicConfig } from '../../src/api/clinicConfigApi';
+import { useAuth } from '../../src/context/AuthContext';
 
-vi.mock('../../src/api/pacienteApi', () => ({ obterPaciente: vi.fn(), atualizarPaciente: vi.fn() }));
+vi.mock('../../src/api/pacienteApi', () => ({
+  obterPaciente: vi.fn(),
+  atualizarPaciente: vi.fn(),
+  listarPacientes: vi.fn(),
+}));
+vi.mock('../../src/api/anotacaoApi', () => ({
+  criarAnotacao: vi.fn(),
+  atualizarAnotacao: vi.fn(),
+  removerAnotacao: vi.fn(),
+}));
+vi.mock('../../src/api/receitaApi', () => ({ criarReceita: vi.fn() }));
+vi.mock('../../src/api/clinicConfigApi', () => ({ getClinicConfig: vi.fn() }));
+vi.mock('../../src/context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../src/api/cepApi', () => ({ buscarCep: vi.fn() }));
 
 const ENDERECO = {
@@ -23,13 +39,13 @@ function paciente(extra = {}) {
   };
 }
 
-function resposta(extra) {
-  return { paciente: paciente(extra), timeline: [], stats: { consultas: 0, especialidades: 0 } };
+function resposta(extra, timeline = []) {
+  return { paciente: paciente(extra), timeline, stats: { consultas: 0, especialidades: 0 } };
 }
 
-function renderizar() {
+function renderizar(rota = '/pacientes/p1') {
   return render(
-    <MemoryRouter initialEntries={['/pacientes/p1']}>
+    <MemoryRouter initialEntries={[rota]}>
       <Routes>
         <Route path="/pacientes/:id" element={<HistoricoPaciente />} />
       </Routes>
@@ -42,8 +58,16 @@ async function abrirEdicao() {
   return screen.getByRole('heading', { name: 'Editar paciente' }).closest('form');
 }
 
+const GESTOR = { id: 'u1', nome: 'Dr. Ricardo', papel: 'gestor' };
+
 beforeEach(() => {
   vi.clearAllMocks();
+  useAuth.mockReturnValue({ usuario: GESTOR });
+  listarPacientes.mockResolvedValue([]);
+  getClinicConfig.mockResolvedValue({
+    dadosGerais: { nomeClinica: 'Clínica São Lucas' },
+    medicos: [{ nome: 'Dr. Ricardo', especialidade: 'Ortopedia', crm: 'CRM/SC 111' }],
+  });
 });
 
 describe('HistoricoPaciente — dados pessoais', () => {
@@ -165,5 +189,205 @@ describe('HistoricoPaciente — editar paciente', () => {
 
     await waitFor(() => expect(screen.getByText('Erro ao atualizar paciente')).toBeInTheDocument());
     expect(screen.getByRole('heading', { name: 'Editar paciente' })).toBeInTheDocument();
+  });
+});
+
+const RECEITA = {
+  _id: 'r1', tipo: 'simples', medico: 'Dr. Ricardo', crm: 'CRM/SC 111', pacienteNome: 'Maria Silva', status: 'emitida',
+  emitidaEm: '2026-12-15T15:40:00.000Z', itens: [{ medicamento: 'Dipirona 500mg', posologia: '1 cp a cada 6 horas', quantidade: '' }],
+};
+
+const ANOTACAO = {
+  tipo: 'anotacao', id: 'a1', titulo: 'Anotação da consulta', data: '2026-12-15T15:30:00.000Z',
+  detalhe: 'Dor no joelho há duas semanas.', autor: 'Dr. Ricardo', autorId: 'u1', medico: 'Dr. Ricardo',
+  especialidade: 'Ortopedia', consultaEm: '2026-12-15T15:00:00.000Z', editadaEm: null, receitas: [],
+};
+
+describe('HistoricoPaciente — linha do tempo', () => {
+  it('não tem mais a aba Agendamentos duplicada', async () => {
+    obterPaciente.mockResolvedValue(resposta());
+    renderizar();
+
+    await screen.findByText('Linha do tempo — interações');
+    expect(screen.queryByText('Agendamentos')).not.toBeInTheDocument();
+  });
+
+  it('mostra a anotação com autor, contexto da consulta e texto', async () => {
+    obterPaciente.mockResolvedValue(resposta({}, [ANOTACAO]));
+    renderizar();
+
+    expect(await screen.findByText('Dor no joelho há duas semanas.')).toBeInTheDocument();
+    expect(screen.getByText(/^Dr\. Ricardo · Ortopedia · consulta de/)).toBeInTheDocument();
+    expect(screen.getByText('por Dr. Ricardo')).toBeInTheDocument();
+  });
+
+  it('mostra receita sem anotação como evento e abre a prévia', async () => {
+    const solta = { tipo: 'receita', id: 'r1', titulo: 'Receita simples', data: RECEITA.emitidaEm, detalhe: 'Dipirona 500mg', tags: [], receita: RECEITA };
+    obterPaciente.mockResolvedValue(resposta({}, [solta]));
+    renderizar();
+
+    await userEvent.click(await screen.findByRole('button', { name: /Ver receita/ }));
+
+    expect(await screen.findByRole('button', { name: /Imprimir/ })).toBeInTheDocument();
+  });
+});
+
+describe('HistoricoPaciente — anotações', () => {
+  it('o gestor vê o botão Nova anotação; a recepção não', async () => {
+    obterPaciente.mockResolvedValue(resposta());
+    const { unmount } = renderizar();
+    expect(await screen.findByRole('button', { name: /Nova anotação/ })).toBeInTheDocument();
+    unmount();
+
+    useAuth.mockReturnValue({ usuario: { id: 'u2', papel: 'recepcao' } });
+    renderizar();
+    await screen.findByText('Linha do tempo — interações');
+    expect(screen.queryByRole('button', { name: /Nova anotação/ })).not.toBeInTheDocument();
+  });
+
+  it('salva uma nova anotação e recarrega a linha do tempo', async () => {
+    obterPaciente
+      .mockResolvedValueOnce(resposta())
+      .mockResolvedValue(resposta({}, [ANOTACAO]));
+    criarAnotacao.mockResolvedValue({});
+    renderizar();
+
+    await userEvent.click(await screen.findByRole('button', { name: /Nova anotação/ }));
+    expect(screen.getByText(/registradas automaticamente/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Nova anotação'), 'Dor no joelho há duas semanas.');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar anotação' }));
+
+    expect(criarAnotacao).toHaveBeenCalledWith({
+      pacienteId: 'p1', agendamentoId: undefined, texto: 'Dor no joelho há duas semanas.',
+    });
+    expect(await screen.findByText('por Dr. Ricardo')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Salvar anotação' })).not.toBeInTheDocument();
+  });
+
+  it('não salva anotação vazia', async () => {
+    obterPaciente.mockResolvedValue(resposta());
+    renderizar();
+
+    await userEvent.click(await screen.findByRole('button', { name: /Nova anotação/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar anotação' }));
+
+    expect(await screen.findByText('Escreva a anotação.')).toBeInTheDocument();
+    expect(criarAnotacao).not.toHaveBeenCalled();
+  });
+
+  it('vindo da agenda, abre o formulário já ligado à consulta', async () => {
+    obterPaciente.mockResolvedValue(resposta());
+    criarAnotacao.mockResolvedValue({});
+    renderizar('/pacientes/p1?agendamento=ag1');
+
+    expect(await screen.findByText(/pela agenda/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Nova anotação'), 'Retorno em 15 dias.');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar anotação' }));
+
+    expect(criarAnotacao).toHaveBeenCalledWith({
+      pacienteId: 'p1', agendamentoId: 'ag1', texto: 'Retorno em 15 dias.',
+    });
+  });
+
+  it('mostra o erro do servidor ao salvar', async () => {
+    obterPaciente.mockResolvedValue(resposta());
+    criarAnotacao.mockRejectedValue(new Error('Paciente não encontrado.'));
+    renderizar();
+
+    await userEvent.click(await screen.findByRole('button', { name: /Nova anotação/ }));
+    await userEvent.type(screen.getByLabelText('Nova anotação'), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar anotação' }));
+
+    expect(await screen.findByText('Paciente não encontrado.')).toBeInTheDocument();
+  });
+
+  it('só o autor vê Editar e Excluir', async () => {
+    obterPaciente.mockResolvedValue(resposta({}, [{ ...ANOTACAO, autorId: 'u9', autor: 'Dra. Ana' }]));
+    renderizar();
+
+    await screen.findByText('por Dra. Ana');
+    expect(screen.getByRole('button', { name: /Adicionar receita/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Editar$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Excluir/ })).not.toBeInTheDocument();
+  });
+
+  it('o autor edita a anotação', async () => {
+    obterPaciente.mockResolvedValue(resposta({}, [ANOTACAO]));
+    atualizarAnotacao.mockResolvedValue({});
+    renderizar();
+
+    await userEvent.click(await screen.findByRole('button', { name: /Editar$/ }));
+    const campo = screen.getByLabelText('Editar anotação');
+    await userEvent.clear(campo);
+    await userEvent.type(campo, 'Texto corrigido.');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    expect(atualizarAnotacao).toHaveBeenCalledWith('a1', 'Texto corrigido.');
+    await waitFor(() => expect(obterPaciente).toHaveBeenCalledTimes(2));
+  });
+
+  it('mostra "editada em" quando a anotação foi alterada', async () => {
+    obterPaciente.mockResolvedValue(resposta({}, [{ ...ANOTACAO, editadaEm: '2026-12-16T10:00:00.000Z' }]));
+    renderizar();
+    expect(await screen.findByText(/^editada em/)).toBeInTheDocument();
+  });
+
+  it('o autor exclui a anotação depois de confirmar', async () => {
+    obterPaciente.mockResolvedValue(resposta({}, [ANOTACAO]));
+    removerAnotacao.mockResolvedValue({ ok: true });
+    renderizar();
+
+    await userEvent.click(await screen.findByRole('button', { name: /Excluir/ }));
+    expect(removerAnotacao).not.toHaveBeenCalled();
+    expect(screen.getByText(/As receitas continuam no histórico/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Sim' }));
+
+    expect(removerAnotacao).toHaveBeenCalledWith('a1');
+    await waitFor(() => expect(obterPaciente).toHaveBeenCalledTimes(2));
+  });
+
+  it('mostra as receitas ligadas dentro da anotação e abre a prévia', async () => {
+    obterPaciente.mockResolvedValue(resposta({}, [{ ...ANOTACAO, receitas: [RECEITA] }]));
+    renderizar();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver Receita simples' }));
+
+    expect(await screen.findByRole('button', { name: /Imprimir/ })).toBeInTheDocument();
+  });
+});
+
+describe('HistoricoPaciente — receita na anotação', () => {
+  it('adiciona receita já com paciente e médico da consulta e liga à anotação', async () => {
+    obterPaciente.mockResolvedValue(resposta({}, [ANOTACAO]));
+    criarReceita.mockResolvedValue(RECEITA);
+    renderizar();
+
+    await userEvent.click(await screen.findByRole('button', { name: /Adicionar receita/ }));
+
+    const modal = (await screen.findByRole('heading', { name: 'Nova receita' })).closest('form');
+    const dentro = within(modal);
+    expect(dentro.getByText('Maria Silva')).toBeInTheDocument();
+    expect(dentro.queryByRole('button', { name: 'Trocar' })).not.toBeInTheDocument();
+    await waitFor(() => expect(dentro.getByLabelText('Médico')).toHaveValue('0'));
+    expect(dentro.getByPlaceholderText('CRM/UF 00000')).toHaveValue('CRM/SC 111');
+
+    await userEvent.type(dentro.getByLabelText('Medicamento 1'), 'Dipirona 500mg');
+    await userEvent.type(dentro.getByLabelText('Posologia 1'), '1 cp a cada 6 horas');
+    await userEvent.click(dentro.getByRole('button', { name: 'Emitir receita' }));
+
+    expect(criarReceita).toHaveBeenCalledWith(
+      expect.objectContaining({ pacienteId: 'p1', anotacaoId: 'a1', tipo: 'simples', medico: 'Dr. Ricardo' })
+    );
+    expect(await screen.findByRole('button', { name: /Imprimir/ })).toBeInTheDocument();
+    await waitFor(() => expect(obterPaciente).toHaveBeenCalledTimes(2));
+  });
+
+  it('a recepção não vê o botão de adicionar receita', async () => {
+    useAuth.mockReturnValue({ usuario: { id: 'u2', papel: 'recepcao' } });
+    obterPaciente.mockResolvedValue(resposta({}, [ANOTACAO]));
+    renderizar();
+
+    await screen.findByText('Linha do tempo — interações');
+    expect(screen.queryByRole('button', { name: /Adicionar receita/ })).not.toBeInTheDocument();
   });
 });
