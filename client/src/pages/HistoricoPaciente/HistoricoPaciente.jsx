@@ -90,14 +90,14 @@ export default function HistoricoPaciente() {
 
   useEffect(() => {
     setCarregando(true);
-    obterPaciente(id)
+    obterPaciente(id, agendamentoId)
       .then(setDados)
       .catch(() => setDados(null))
       .finally(() => setCarregando(false));
-  }, [id]);
+  }, [id, agendamentoId]);
 
   function recarregar() {
-    return obterPaciente(id).then(setDados);
+    return obterPaciente(id, agendamentoId).then(setDados);
   }
 
   async function salvarAnotacao(texto) {
@@ -131,7 +131,14 @@ export default function HistoricoPaciente() {
   if (carregando) return <div className="historico-loading">Carregando...</div>;
   if (!dados) return <div className="historico-loading">Paciente não encontrado.</div>;
 
-  const { paciente, timeline, stats } = dados;
+  const { paciente, timeline, stats, agendamento } = dados;
+  const anotacaoDaConsulta = agendamentoId
+    ? timeline.find((ev) => ev.tipo === 'anotacao' && ev.agendamentoId === agendamentoId)
+    : null;
+
+  function emitirNoAtendimento(abrir) {
+    abrir({ id: anotacaoDaConsulta?.id || null, medico: agendamento?.medico || '' });
+  }
   const iniciais = paciente.nome.split(' ').slice(0, 2).map((n) => n[0]).join('').toUpperCase();
   const idade = calcularIdade(paciente.dataNascimento);
 
@@ -220,7 +227,17 @@ export default function HistoricoPaciente() {
         <main className="historico-main">
           {agendamentoId && ehGestor && (
             <div className="an-banner">
-              Você abriu este paciente pela agenda. As anotações novas ficam ligadas a essa consulta.
+              <span>
+                Você abriu este paciente pela agenda. As anotações novas ficam ligadas a essa consulta.
+              </span>
+              <span className="an-banner-acoes">
+                <button type="button" className="an-banner-btn" onClick={() => emitirNoAtendimento(setAtestadoPara)}>
+                  <FileCheck size={14} /> Emitir atestado
+                </button>
+                <button type="button" className="an-banner-btn" onClick={() => emitirNoAtendimento(setReceitaPara)}>
+                  <FileText size={14} /> Emitir receita
+                </button>
+              </span>
             </div>
           )}
 
