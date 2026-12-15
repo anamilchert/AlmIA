@@ -2,6 +2,7 @@ describe('rotas', () => {
   it.each([
     'agendamentoRoutes',
     'anotacaoRoutes',
+    'atestadoRoutes',
     'authRoutes',
     'clinicConfig.routes',
     'conversaRoutes',
