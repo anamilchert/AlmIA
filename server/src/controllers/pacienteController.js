@@ -6,7 +6,7 @@ const Conversa = require('../models/Conversa');
 async function listarPacientes(req, res) {
   try {
     const pacientes = await Paciente.find({ ownerId: req.ownerId })
-      .select('nome telefone planoSaude.operadora dataCadastro');
+      .select('nome telefone endereco planoSaude.operadora dataCadastro');
     res.json(pacientes);
   } catch (err) {
     res.status(500).json({ erro: 'Erro ao listar pacientes.' });
@@ -48,6 +48,32 @@ async function criarPaciente(req, res) {
     res.status(201).json(novoPaciente);
   } catch (err) {
     res.status(400).json({ erro: 'Erro ao criar paciente.', detalhes: err.message });
+  }
+}
+
+const CAMPOS_EDITAVEIS = ['endereco'];
+
+async function atualizarPaciente(req, res) {
+  try {
+    const corpo = req.body || {};
+    const mudancas = {};
+    CAMPOS_EDITAVEIS.forEach((campo) => {
+      if (typeof corpo[campo] === 'string') mudancas[campo] = corpo[campo].trim().slice(0, 300);
+    });
+    if (!Object.keys(mudancas).length) {
+      return res.status(400).json({ erro: 'Nenhum campo válido para atualizar.' });
+    }
+    const atualizado = await Paciente.findOneAndUpdate(
+      { _id: req.params.id, ownerId: req.ownerId },
+      { $set: mudancas },
+      { new: true }
+    );
+    if (!atualizado) {
+      return res.status(404).json({ erro: 'Paciente não encontrado.' });
+    }
+    res.json(atualizado);
+  } catch (err) {
+    res.status(500).json({ erro: 'Erro ao atualizar paciente.' });
   }
 }
 
@@ -127,6 +153,7 @@ module.exports = {
   listarPacientes,
   obterPaciente,
   criarPaciente,
+  atualizarPaciente,
   buscarPacientePorTelefone,
   buscarPacientePorNome,
   importarPacientes,
