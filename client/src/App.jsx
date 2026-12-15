@@ -9,6 +9,7 @@ import ChatConversa from './pages/Conversas/ChatConversa';
 import Dashboard from './pages/Dashboard/Dashboard';
 import Agendamentos from './pages/Agendamentos/Agendamentos';
 import Receituario from './pages/Receituario/Receituario';
+import Atestados from './pages/Atestados/Atestados';
 import Login from './pages/Login/Login';
 import { AuthProvider } from './context/AuthContext';
 import './styles/theme.css';
@@ -31,6 +32,7 @@ function App() {
             <Route path="/conversas/:id" element={<Pagina ativo="conversas"><ChatConversa /></Pagina>} />
             <Route path="/agendamentos" element={<Pagina ativo="agendamentos"><Agendamentos /></Pagina>} />
             <Route path="/receituario" element={<Pagina ativo="receituario"><Receituario /></Pagina>} />
+            <Route path="/atestados" element={<Pagina ativo="atestados"><Atestados /></Pagina>} />
             <Route path="/pacientes" element={<Pagina ativo="pacientes"><ListaPacientes /></Pagina>} />
             <Route path="/pacientes/:id" element={<Pagina ativo="pacientes"><HistoricoPaciente /></Pagina>} />
             <Route element={<ExigePapel papeis={['gestor']} />}>
