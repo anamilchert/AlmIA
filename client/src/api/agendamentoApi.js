@@ -33,3 +33,8 @@ export async function removerAgendamento(id) {
   if (!res.ok) throw new Error('Erro ao excluir agendamento');
   return res.json();
 }
+export async function obterPacienteDoAgendamento(id) {
+  const res = await authFetch(`${API_URL}/${id}/paciente`);
+  if (!res.ok) throw new Error('Erro ao abrir o paciente');
+  return res.json();
+}
