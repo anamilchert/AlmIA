@@ -50,11 +50,8 @@ const clinicConfigSchema = new mongoose.Schema(
 
     dadosGerais: {
       nomeClinica: { type: String, trim: true, default: '' },
-      cnpj: { type: String, trim: true, default: '' },
       telefonePrincipal: { type: String, trim: true, default: '' },
-      whatsappAtendimento: { type: String, trim: true, default: '' },
       endereco: { type: String, trim: true, default: '' },
-      siteAgendamento: { type: String, trim: true, default: '' },
     },
 
     horarios: {
