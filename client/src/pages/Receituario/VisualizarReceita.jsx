@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, Printer } from 'lucide-react';
 import { getClinicConfig } from '../../api/clinicConfigApi';
 import { formatarEndereco } from '../../utils/endereco';
+import './Receituario.css';
 
 const TITULOS = { simples: 'Receituário', controle_especial: 'Receita de controle especial' };
 
