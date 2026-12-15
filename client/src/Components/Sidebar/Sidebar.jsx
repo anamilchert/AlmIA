@@ -5,6 +5,7 @@ import {
   Calendar,
   Users,
   FileText,
+  FileCheck,
   Building2,
   LogOut,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ const NAV_PRINCIPAL = [
   { id: 'agendamentos', label: 'Agendamentos', icon: Calendar, path: '/agendamentos' },
   { id: 'pacientes', label: 'Pacientes', icon: Users, path: '/pacientes' },
   { id: 'receituario', label: 'Receituário', icon: FileText, path: '/receituario' },
+  { id: 'atestados', label: 'Atestados', icon: FileCheck, path: '/atestados' },
 ];
 
 const NAV_CONFIG = [
