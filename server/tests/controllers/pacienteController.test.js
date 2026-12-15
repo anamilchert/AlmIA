@@ -108,6 +108,17 @@ describe('criarPaciente', () => {
     expect(res.status).toHaveBeenCalledWith(201);
   });
 
+  it('normaliza o endereço e preenche a cidade do paciente', async () => {
+    Paciente.create.mockResolvedValue({ _id: 'p1' });
+    await criarPaciente(
+      { body: { nome: 'Maria', endereco: { cep: '89201100', rua: 'Rua A', cidade: 'Joinville', estado: 'sc' } }, ownerId: 'o' },
+      criarRes()
+    );
+    const dados = Paciente.create.mock.calls[0][0];
+    expect(dados.endereco).toEqual(expect.objectContaining({ cep: '89201-100', estado: 'SC', cidade: 'Joinville' }));
+    expect(dados.cidade).toBe('Joinville');
+  });
+
   it('responde 400 com detalhes se a criação falhar', async () => {
     Paciente.create.mockRejectedValue(new Error('inválido'));
     const res = criarRes();
@@ -119,28 +130,35 @@ describe('criarPaciente', () => {
 
 describe('atualizarPaciente', () => {
   it('atualiza o endereço do paciente do dono', async () => {
-    Paciente.findOneAndUpdate.mockResolvedValue({ _id: 'p1', endereco: 'Rua A, 10' });
+    const enderecoSalvo = {
+      cep: '89201-100', rua: 'Rua A', numero: '10', complemento: '', bairro: 'Centro', cidade: 'Joinville', estado: 'SC',
+    };
+    Paciente.findOneAndUpdate.mockResolvedValue({ _id: 'p1', endereco: enderecoSalvo });
     const res = criarRes();
     await atualizarPaciente(
-      { params: { id: 'p1' }, body: { endereco: '  Rua A, 10  ' }, ownerId: 'owner-teste-001' },
+      {
+        params: { id: 'p1' },
+        body: { endereco: { cep: '89201100', rua: '  Rua A ', numero: '10', bairro: 'Centro', cidade: 'Joinville', estado: 'sc' } },
+        ownerId: 'owner-teste-001',
+      },
       res
     );
     expect(Paciente.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: 'p1', ownerId: 'owner-teste-001' },
-      { $set: { endereco: 'Rua A, 10' } },
+      { $set: { endereco: enderecoSalvo, cidade: 'Joinville' } },
       { new: true }
     );
-    expect(res.json).toHaveBeenCalledWith({ _id: 'p1', endereco: 'Rua A, 10' });
+    expect(res.json).toHaveBeenCalledWith({ _id: 'p1', endereco: enderecoSalvo });
   });
 
   it('ignora campos que não são editáveis', async () => {
     Paciente.findOneAndUpdate.mockResolvedValue({ _id: 'p1' });
     const res = criarRes();
     await atualizarPaciente(
-      { params: { id: 'p1' }, body: { endereco: 'Rua A', ownerId: 'outro', nome: 'X' }, ownerId: 'owner-teste-001' },
+      { params: { id: 'p1' }, body: { endereco: { rua: 'Rua A' }, ownerId: 'outro', nome: 'X' }, ownerId: 'owner-teste-001' },
       res
     );
-    expect(Paciente.findOneAndUpdate.mock.calls[0][1]).toEqual({ $set: { endereco: 'Rua A' } });
+    expect(Object.keys(Paciente.findOneAndUpdate.mock.calls[0][1].$set)).toEqual(['endereco']);
   });
 
   it('responde 400 quando não há campo válido', async () => {
@@ -153,14 +171,14 @@ describe('atualizarPaciente', () => {
   it('responde 404 quando o paciente não existe', async () => {
     Paciente.findOneAndUpdate.mockResolvedValue(null);
     const res = criarRes();
-    await atualizarPaciente({ params: { id: 'x' }, body: { endereco: 'Rua A' }, ownerId: 'o' }, res);
+    await atualizarPaciente({ params: { id: 'x' }, body: { endereco: { rua: 'Rua A' } }, ownerId: 'o' }, res);
     expect(res.status).toHaveBeenCalledWith(404);
   });
 
   it('responde 500 se o banco falhar', async () => {
     Paciente.findOneAndUpdate.mockRejectedValue(new Error('banco'));
     const res = criarRes();
-    await atualizarPaciente({ params: { id: 'x' }, body: { endereco: 'Rua A' }, ownerId: 'o' }, res);
+    await atualizarPaciente({ params: { id: 'x' }, body: { endereco: { rua: 'Rua A' } }, ownerId: 'o' }, res);
     expect(res.status).toHaveBeenCalledWith(500);
   });
 });
