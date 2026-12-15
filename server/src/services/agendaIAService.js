@@ -101,12 +101,16 @@ function paraMinutos(hora) {
   return h * 60 + m;
 }
 
-function gerarHorarios(abertura, fechamento) {
+function gerarHorarios(abertura, fechamento, intervalos = []) {
   const inicio = paraMinutos(abertura);
   const fim = paraMinutos(fechamento);
   if (inicio === null || fim === null) return [];
+  const pausas = intervalos
+    .map((i) => ({ ini: paraMinutos(i.inicio), fim: paraMinutos(i.fim) }))
+    .filter((i) => i.ini !== null && i.fim !== null);
   const horarios = [];
   for (let m = inicio; m + PASSO_MINUTOS <= fim; m += PASSO_MINUTOS) {
+    if (pausas.some((p) => m < p.fim && m + PASSO_MINUTOS > p.ini)) continue;
     horarios.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
   }
   return horarios;
@@ -253,7 +257,7 @@ async function horariosLivres(ownerId, params) {
   const { especialidade, candidatos, janela, ocupados, diaSemana } = preparado;
   const agora = Date.now();
 
-  const horarios = gerarHorarios(janela.abertura, janela.fechamento).filter((hora) => {
+  const horarios = gerarHorarios(janela.abertura, janela.fechamento, janela.intervalos).filter((hora) => {
     const inicio = dataLocal(params.data, hora).getTime();
     if (inicio <= agora) return false;
     return (
@@ -278,7 +282,7 @@ async function agendar(ownerId, contato, params) {
     : '';
   if (tipo === 'convenio' && !convenio) return { erro: 'Informe qual é o convênio do paciente.' };
 
-  if (!gerarHorarios(janela.abertura, janela.fechamento).includes(params.hora)) {
+  if (!gerarHorarios(janela.abertura, janela.fechamento, janela.intervalos).includes(params.hora)) {
     return { erro: 'Esse horário está fora do funcionamento da clínica.' };
   }
 

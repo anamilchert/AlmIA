@@ -1,11 +1,20 @@
 const mongoose = require('mongoose');
 
+const intervaloSchema = new mongoose.Schema(
+  {
+    inicio: { type: String, default: '' },
+    fim: { type: String, default: '' },
+  },
+  { _id: false }
+);
+
 const horarioDiaSchema = new mongoose.Schema(
   {
     dia: { type: String, required: true },
     ativo: { type: Boolean, default: false },
     abertura: { type: String, default: '' },
     fechamento: { type: String, default: '' },
+    intervalos: { type: [intervaloSchema], default: [] },
   },
   { _id: false }
 );
@@ -72,17 +81,6 @@ const clinicConfigSchema = new mongoose.Schema(
       transferenciaHumano: { type: String, default: '' },
       foraHorario: { type: String, default: '' },
       encerramento: { type: String, default: '' },
-    },
-
-    avancado: {
-      atendimentoForaHorario: { type: Boolean, default: true },
-      identificarComoIA: { type: Boolean, default: true },
-      handoffAutomatico: { type: Boolean, default: true },
-      confirmarAgendamentoSemHumano: { type: Boolean, default: false },
-      notificarEquipeEmail: { type: Boolean, default: true },
-      timeoutIA: { type: Number, default: 5, min: 2, max: 30 },
-      tentativasAntesHandoff: { type: Number, default: 2, min: 1, max: 5 },
-      historicoMensagens: { type: Number, default: 20, min: 5, max: 100 },
     },
   },
   { timestamps: true }
