@@ -34,22 +34,17 @@
 .end-cidade { grid-column: span 4; }
 .end-estado { grid-column: span 2; }
 
-.end-compacto,
+.end-compacto { grid-template-columns: 1fr 1fr; }
 .end-compacto .end-cep,
 .end-compacto .end-status,
 .end-compacto .end-rua,
+.end-compacto .end-bairro { grid-column: 1 / -1; }
 .end-compacto .end-numero,
 .end-compacto .end-complemento,
-.end-compacto .end-bairro,
 .end-compacto .end-cidade,
 .end-compacto .end-estado { grid-column: auto; }
-.end-compacto { grid-template-columns: 1fr 1fr; }
-.end-compacto .end-status,
-.end-compacto .end-rua,
-.end-compacto .end-complemento,
-.end-compacto .end-bairro,
-.end-compacto .end-cidade { grid-column: 1 / -1; }
-.end-compacto .end-status { padding-bottom: 0; }
+.end-compacto .end-status { padding-bottom: 0; min-height: 0; }
+.end-compacto .end-status:empty { display: none; }
 
 @media (max-width: 520px) {
   .end-grid { grid-template-columns: 1fr 1fr; }
