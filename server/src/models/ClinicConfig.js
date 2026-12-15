@@ -22,6 +22,7 @@ const medicoSchema = new mongoose.Schema(
   {
     nome: { type: String, required: true, trim: true },
     especialidade: { type: String, default: '', trim: true },
+    crm: { type: String, default: '', trim: true, maxlength: 30 },
     valorConsulta: { type: Number, default: null, min: 0 },
     atendeConvenio: { type: Boolean, default: true },
     convenios: { type: [String], default: [] },
