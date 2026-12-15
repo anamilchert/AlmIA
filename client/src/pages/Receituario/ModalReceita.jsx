@@ -3,6 +3,7 @@ import { X, Search, Plus, Trash2 } from 'lucide-react';
 import { listarPacientes, atualizarPaciente } from '../../api/pacienteApi';
 import { criarReceita } from '../../api/receitaApi';
 import { getClinicConfig } from '../../api/clinicConfigApi';
+import './Receituario.css';
 import EnderecoFields from '../../Components/EnderecoFields/EnderecoFields';
 import {
   ENDERECO_VAZIO,
@@ -14,16 +15,20 @@ import {
 
 const ITEM_VAZIO = { medicamento: '', posologia: '', quantidade: '' };
 
-export default function ModalReceita({ onFechar, onSalvo }) {
+export default function ModalReceita({ onFechar, onSalvo, pacienteInicial = null, anotacaoId = null, medicoInicial = '' }) {
   const [pacientes, setPacientes] = useState([]);
   const [medicos, setMedicos] = useState([]);
   const [busca, setBusca] = useState('');
-  const [paciente, setPaciente] = useState(null);
+  const [paciente, setPaciente] = useState(pacienteInicial);
   const [tipo, setTipo] = useState('simples');
   const [medicoIdx, setMedicoIdx] = useState('');
   const [crm, setCrm] = useState('');
-  const [endereco, setEndereco] = useState(ENDERECO_VAZIO);
-  const [salvarEndereco, setSalvarEndereco] = useState(false);
+  const [endereco, setEndereco] = useState(() =>
+    pacienteInicial ? { ...ENDERECO_VAZIO, ...normalizarEndereco(pacienteInicial.endereco) } : ENDERECO_VAZIO
+  );
+  const [salvarEndereco, setSalvarEndereco] = useState(() =>
+    pacienteInicial ? enderecoVazio(pacienteInicial.endereco) : false
+  );
   const [itens, setItens] = useState([{ ...ITEM_VAZIO }]);
   const [observacoes, setObservacoes] = useState('');
   const [erro, setErro] = useState(null);
@@ -32,7 +37,15 @@ export default function ModalReceita({ onFechar, onSalvo }) {
   useEffect(() => {
     listarPacientes().then(setPacientes).catch(() => setPacientes([]));
     getClinicConfig()
-      .then((config) => setMedicos(config.medicos || []))
+      .then((config) => {
+        const lista = config.medicos || [];
+        setMedicos(lista);
+        const indice = medicoInicial ? lista.findIndex((m) => m.nome === medicoInicial) : -1;
+        if (indice >= 0) {
+          setMedicoIdx(String(indice));
+          setCrm(lista[indice].crm || '');
+        }
+      })
       .catch(() => setMedicos([]));
   }, []);
 
@@ -88,6 +101,7 @@ export default function ModalReceita({ onFechar, onSalvo }) {
     try {
       const nova = await criarReceita({
         pacienteId: paciente._id,
+        anotacaoId,
         tipo,
         medico: medicoAtual.nome,
         crm,
@@ -147,9 +161,11 @@ export default function ModalReceita({ onFechar, onSalvo }) {
             {paciente ? (
               <div className="rec-escolhido">
                 <strong>{paciente.nome}</strong>
-                <button type="button" className="rec-link" onClick={trocarPaciente}>
-                  Trocar
-                </button>
+                {!pacienteInicial && (
+                  <button type="button" className="rec-link" onClick={trocarPaciente}>
+                    Trocar
+                  </button>
+                )}
               </div>
             ) : (
               <div className="rec-busca">
