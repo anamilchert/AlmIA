@@ -9,6 +9,7 @@ import { obterPaciente } from '../../api/pacienteApi';
 import { enderecoVazio, linhasEndereco } from '../../utils/endereco';
 import ModalEditarPaciente from './ModalEditarPaciente';
 import NovaAnotacao from './NovaAnotacao';
+import GravadorConsulta from './GravadorConsulta';
 import AnotacaoCard from './AnotacaoCard';
 import ModalReceita from '../Receituario/ModalReceita';
 import VisualizarReceita from '../Receituario/VisualizarReceita';
@@ -83,6 +84,7 @@ export default function HistoricoPaciente() {
   const { usuario } = useAuth();
   const ehGestor = usuario?.papel === 'gestor';
   const [criandoAnotacao, setCriandoAnotacao] = useState(Boolean(agendamentoId) && ehGestor);
+  const [rascunhoIA, setRascunhoIA] = useState(null);
   const [receitaPara, setReceitaPara] = useState(null);
   const [receitaAberta, setReceitaAberta] = useState(null);
   const [atestadoPara, setAtestadoPara] = useState(null);
@@ -103,6 +105,17 @@ export default function HistoricoPaciente() {
   async function salvarAnotacao(texto) {
     await criarAnotacao({ pacienteId: id, agendamentoId: agendamentoId || undefined, texto });
     await recarregar();
+    setRascunhoIA(null);
+    setCriandoAnotacao(false);
+  }
+
+  function aoResumir(texto) {
+    setRascunhoIA({ id: Date.now(), texto });
+    setCriandoAnotacao(true);
+  }
+
+  function cancelarAnotacao() {
+    setRascunhoIA(null);
     setCriandoAnotacao(false);
   }
 
@@ -241,6 +254,8 @@ export default function HistoricoPaciente() {
             </div>
           )}
 
+          {agendamentoId && ehGestor && <GravadorConsulta onResumo={aoResumir} />}
+
           <div className="sec-card">
             <div className="sec-head">
               <span className="sec-title">Linha do tempo — interações</span>
@@ -257,8 +272,9 @@ export default function HistoricoPaciente() {
             {criandoAnotacao && (
               <NovaAnotacao
                 doAgendamento={Boolean(agendamentoId)}
+                rascunhoIA={rascunhoIA}
                 onSalvar={salvarAnotacao}
-                onCancelar={() => setCriandoAnotacao(false)}
+                onCancelar={cancelarAnotacao}
               />
             )}
 
