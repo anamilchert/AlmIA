@@ -63,6 +63,17 @@ describe('transcrever', () => {
     expect(erroSpy.mock.calls[0][1]).toBe(`status=${status} code=x detalhe`);
   });
 
+  it.each(['Connection error.', 'Request timed out.'])('explica a falha de conexão "%s" e registra a causa', async (texto) => {
+    const causa = Object.assign(new Error('getaddrinfo ENOTFOUND api.openai.com'), { code: 'ENOTFOUND' });
+    transcreverAudio.mockRejectedValue(Object.assign(new Error(texto), { cause: causa }));
+    const res = criarRes();
+    await transcrever({ file: arquivo() }, res);
+    expect(res.json).toHaveBeenCalledWith({
+      erro: 'O servidor não conseguiu falar com a OpenAI. Confira a internet do servidor e o OPENAI_BASE_URL.',
+    });
+    expect(erroSpy.mock.calls[0][1]).toBe(`status=- code=- ${texto} causa=ENOTFOUND getaddrinfo ENOTFOUND api.openai.com`);
+  });
+
   it('retorna 502 sem vazar o texto do erro quando a IA falha', async () => {
     transcreverAudio.mockRejectedValue(new Error('chave inválida sk-123'));
     const res = criarRes();
