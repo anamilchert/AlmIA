@@ -5,10 +5,12 @@ jest.mock('../../src/models/Atestado', () => ({
 }));
 jest.mock('../../src/models/Paciente', () => ({ findOne: jest.fn() }));
 jest.mock('../../src/models/Anotacao', () => ({ findOne: jest.fn() }));
+jest.mock('../../src/controllers/cidController', () => ({ registrarUsoCid: jest.fn() }));
 
 const Atestado = require('../../src/models/Atestado');
 const Paciente = require('../../src/models/Paciente');
 const Anotacao = require('../../src/models/Anotacao');
+const { registrarUsoCid } = require('../../src/controllers/cidController');
 const {
   listarAtestados, criarAtestado, cancelarAtestado, validarAtestado,
 } = require('../../src/controllers/atestadoController');
@@ -145,6 +147,30 @@ describe('criarAtestado', () => {
     expect(Atestado.create).toHaveBeenCalledWith(
       expect.objectContaining({ cid: '', cidAutorizado: false, diasAfastamento: null })
     );
+  });
+
+  it('registra o uso do CID para a recomendação da clínica', async () => {
+    Paciente.findOne.mockResolvedValue({ _id: 'p1', nome: 'Maria' });
+    Atestado.create.mockImplementation(async (d) => d);
+    registrarUsoCid.mockResolvedValue(true);
+    await criarAtestado({ body: afastamento({ cid: 'M54.5', cidAutorizado: true }), ownerId: 'o1' }, criarRes());
+    expect(registrarUsoCid).toHaveBeenCalledWith('o1', 'M54.5');
+  });
+
+  it('não registra uso quando não há CID', async () => {
+    Paciente.findOne.mockResolvedValue({ _id: 'p1', nome: 'Maria' });
+    Atestado.create.mockImplementation(async (d) => d);
+    await criarAtestado({ body: afastamento(), ownerId: 'o1' }, criarRes());
+    expect(registrarUsoCid).not.toHaveBeenCalled();
+  });
+
+  it('emite o atestado mesmo se registrar o uso do CID falhar', async () => {
+    Paciente.findOne.mockResolvedValue({ _id: 'p1', nome: 'Maria' });
+    Atestado.create.mockImplementation(async (d) => d);
+    registrarUsoCid.mockRejectedValue(new Error('banco'));
+    const res = criarRes();
+    await criarAtestado({ body: afastamento({ cid: 'M54.5', cidAutorizado: true }), ownerId: 'o1' }, res);
+    expect(res.status).toHaveBeenCalledWith(201);
   });
 
   it('emite declaração de comparecimento e atestado de acompanhante', async () => {
