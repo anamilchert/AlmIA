@@ -69,7 +69,7 @@ describe('obterMetricas', () => {
             { remetente: 'paciente', data: '2026-11-16T12:00:00Z' },
             { remetente: 'bot', data: '2026-11-16T12:00:10Z' }, // 10 s
             { remetente: 'paciente', data: '2026-11-16T12:05:00Z' },
-            { remetente: 'humano', data: '2026-11-16T12:05:20Z' }, // 20 s
+            { remetente: 'humano', data: '2026-11-16T12:05:20Z' }, // resposta humana: não entra na média
           ],
         },
         {
@@ -106,7 +106,7 @@ describe('obterMetricas', () => {
     expect(r.resolvidasPelaIAOntem).toBe(100);
     expect(r.handoffsHoje).toBe(3);
     expect(r.handoffsOntem).toBe(0);
-    expect(r.tempoMedioRespostaSeg).toBe(30); // (10 + 20 + 60) / 3
+    expect(r.tempoMedioRespostaSeg).toBe(35); // (10 + 60) / 2, só respostas do bot
     expect(r.agendamentosIAHoje).toBe(2);
     expect(r.porHora).toHaveLength(24);
     expect(r.porHora[9]).toEqual({ hora: 9, ia: 4, humano: 1 });
