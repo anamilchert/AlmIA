@@ -2,9 +2,18 @@ const { transcreverAudio, resumirConsulta } = require('../services/consultaIASer
 
 const LIMITE_TRANSCRICAO = 150000;
 
+function descreverCausas(err) {
+  const partes = [];
+  let atual = err.cause;
+  for (let i = 0; atual && i < 5; i += 1) {
+    partes.push(`${atual.code || atual.name || '-'} ${atual.message || ''}`.trim());
+    atual = atual.cause;
+  }
+  return partes.length ? ` causa=${partes.join(' <- ')}` : '';
+}
+
 function descreverFalha(err) {
-  const causa = err.cause ? ` causa=${err.cause.code || err.cause.name || '-'} ${err.cause.message || ''}`.trimEnd() : '';
-  return `status=${err.status ?? '-'} code=${err.code ?? '-'} ${err.message}${causa}`;
+  return `status=${err.status ?? '-'} code=${err.code ?? '-'} ${err.message}${descreverCausas(err)}`;
 }
 
 function ehFalhaDeConexao(err) {
