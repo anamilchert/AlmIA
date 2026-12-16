@@ -1,6 +1,7 @@
 const Atestado = require('../models/Atestado');
 const Paciente = require('../models/Paciente');
 const Anotacao = require('../models/Anotacao');
+const { registrarUsoCid } = require('./cidController');
 
 const TIPOS = ['afastamento', 'comparecimento', 'acompanhante'];
 const STATUS = ['emitido', 'cancelado'];
@@ -106,6 +107,13 @@ async function criarAtestado(req, res) {
       texto: texto(req.body.texto).slice(0, LIMITE_TEXTO),
       emitidoPor: texto(req.usuarioId),
     });
+    if (cid) {
+      try {
+        await registrarUsoCid(req.ownerId, cid);
+      } catch (e) {
+        void e;
+      }
+    }
     res.status(201).json(novo);
   } catch (err) {
     res.status(400).json({ erro: 'Erro ao emitir atestado.', detalhes: err.message });
