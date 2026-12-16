@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Bot, Check, X, ChevronLeft, ChevronRight, Trash2, Stethoscope } from 'lucide-react';
+import { Plus, Bot, Check, X, ChevronLeft, ChevronRight, Trash2, Stethoscope, CalendarOff } from 'lucide-react';
 import {
   listarAgendamentos, atualizarStatus, removerAgendamento, obterPacienteDoAgendamento
 } from '../../api/agendamentoApi';
 import { getClinicConfig } from '../../api/clinicConfigApi';
 import { useAuth } from '../../context/AuthContext';
+import { acharBloqueio, formatarPeriodo } from '../../utils/bloqueios';
 import ModalAgendamento from './ModalAgendamento';
 import './Agendamentos.css';
 
@@ -62,7 +63,7 @@ function formatarHora(iso) {
   return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
-function Calendario({ mes, setMes, agendamentos, diaSelecionado, setDiaSelecionado }) {
+function Calendario({ mes, setMes, agendamentos, diaSelecionado, setDiaSelecionado, bloqueios }) {
   const ano = mes.getFullYear();
   const numMes = mes.getMonth();
   const primeiroDiaSemana = new Date(ano, numMes, 1).getDay();
@@ -112,15 +113,18 @@ function Calendario({ mes, setMes, agendamentos, diaSelecionado, setDiaSeleciona
           if (d === null) return <div key={`v${i}`} />;
           const chave = `${ano}-${pad(numMes + 1)}-${pad(d)}`;
           const info = resumo[chave];
+          const bloqueio = acharBloqueio(bloqueios, chave);
           const classes = [
             'cal-dia',
             chave === hoje ? 'hoje' : '',
-            chave === diaSelecionado ? 'selecionado' : ''
+            chave === diaSelecionado ? 'selecionado' : '',
+            bloqueio ? 'bloqueado' : ''
           ].join(' ');
           return (
             <button
               key={chave}
               className={classes}
+              title={bloqueio ? `Agenda fechada${bloqueio.motivo ? `: ${bloqueio.motivo}` : ''}` : undefined}
               onClick={() => setDiaSelecionado(chave === diaSelecionado ? null : chave)}
             >
               <span>{d}</span>
@@ -155,6 +159,7 @@ export default function Agendamentos() {
   const [diaSelecionado, setDiaSelecionado] = useState(() => chaveDia(new Date()));
   const [excluindoId, setExcluindoId] = useState(null);
   const [horarios, setHorarios] = useState([]);
+  const [bloqueios, setBloqueios] = useState([]);
 
   function carregar() {
     setCarregando(true);
@@ -167,8 +172,14 @@ export default function Agendamentos() {
   useEffect(() => {
     carregar();
     getClinicConfig()
-      .then((config) => setHorarios(config?.horarios ?? []))
-      .catch(() => setHorarios([]));
+      .then((config) => {
+        setHorarios(config?.horarios ?? []);
+        setBloqueios(config?.bloqueios ?? []);
+      })
+      .catch(() => {
+        setHorarios([]);
+        setBloqueios([]);
+      });
   }, []);
 
   async function mudarStatus(id, status) {
@@ -200,6 +211,8 @@ export default function Agendamentos() {
       setExcluindoId(null);
     }
   }
+
+  const bloqueioDoDia = diaSelecionado ? acharBloqueio(bloqueios, diaSelecionado) : null;
 
   const prefixoMes = `${mes.getFullYear()}-${pad(mes.getMonth() + 1)}`;
 
@@ -260,9 +273,19 @@ export default function Agendamentos() {
           agendamentos={agendamentos}
           diaSelecionado={diaSelecionado}
           setDiaSelecionado={setDiaSelecionado}
+          bloqueios={bloqueios}
         />
 
         <div className="agenda-lista">
+          {bloqueioDoDia && (
+            <div className="agenda-bloqueio" role="status">
+              <CalendarOff size={16} />
+              <div>
+                <strong>Agenda fechada {bloqueioDoDia.inicio === bloqueioDoDia.fim ? 'neste dia' : `de ${formatarPeriodo(bloqueioDoDia)}`}</strong>
+                {bloqueioDoDia.motivo && <span> — {bloqueioDoDia.motivo}</span>}
+              </div>
+            </div>
+          )}
           {carregando && <p className="agenda-vazio">Carregando...</p>}
           {!carregando && visiveis.length === 0 && (
             <p className="agenda-vazio">Nenhum agendamento encontrado.</p>
