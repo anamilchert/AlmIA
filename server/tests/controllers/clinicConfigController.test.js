@@ -4,7 +4,10 @@ jest.mock('../../src/models/ClinicConfig', () => ({
   findOneAndUpdate: jest.fn(),
 }));
 
+jest.mock('../../src/models/Bloqueio', () => ({ find: jest.fn() }));
+
 const ClinicConfig = require('../../src/models/ClinicConfig');
+const Bloqueio = require('../../src/models/Bloqueio');
 const {
   getConfig,
   updateConfig,
@@ -80,45 +83,6 @@ describe('updateConfig', () => {
     expect(res.status).toHaveBeenCalledWith(200);
   });
 
-  it('salva os bloqueios normalizados e ordenados', async () => {
-    ClinicConfig.findOneAndUpdate.mockResolvedValue({});
-    const res = criarRes();
-    await updateConfig(
-      {
-        ownerId: 'o1',
-        body: {
-          bloqueios: [
-            { inicio: '2027-01-10', fim: '2027-01-12', motivo: '  Congresso ' },
-            { inicio: '2026-12-24' },
-          ],
-        },
-      },
-      res
-    );
-    expect(ClinicConfig.findOneAndUpdate.mock.calls[0][1].$set.bloqueios).toEqual([
-      { inicio: '2026-12-24', fim: '2026-12-24', motivo: '' },
-      { inicio: '2027-01-10', fim: '2027-01-12', motivo: 'Congresso' },
-    ]);
-    expect(res.status).toHaveBeenCalledWith(200);
-  });
-
-  it('aceita lista vazia para liberar todos os dias', async () => {
-    ClinicConfig.findOneAndUpdate.mockResolvedValue({});
-    await updateConfig({ ownerId: 'o1', body: { bloqueios: [] } }, criarRes());
-    expect(ClinicConfig.findOneAndUpdate.mock.calls[0][1].$set.bloqueios).toEqual([]);
-  });
-
-  it('recusa bloqueio com data inválida ou invertida', async () => {
-    const res = criarRes();
-    await updateConfig({ ownerId: 'o1', body: { bloqueios: [{ inicio: '2026-12-30', fim: '2026-12-20' }] } }, res);
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(ClinicConfig.findOneAndUpdate).not.toHaveBeenCalled();
-
-    const res2 = criarRes();
-    await updateConfig({ ownerId: 'o1', body: { bloqueios: [{ inicio: 'amanhã' }] } }, res2);
-    expect(res2.status).toHaveBeenCalledWith(400);
-  });
-
   it('aceita todos os blocos de configuração', async () => {
     ClinicConfig.findOneAndUpdate.mockResolvedValue({});
     const body = {
@@ -177,29 +141,27 @@ describe('buildContextoParaIA', () => {
     expect(texto).toContain('Mensagem fora do horário: Voltamos amanhã.');
   });
 
-  it('lista os dias sem atendimento que ainda não passaram', async () => {
+  it('informa à IA os bloqueios da agenda, em ordem', async () => {
     ClinicConfig.findOne.mockResolvedValue({
-      dadosGerais: { nomeClinica: 'Clínica X' },
-      horarios: [],
-      convenios: [],
-      mensagensBot: {},
-      preparoExames: [],
-      bloqueios: [
-        { inicio: '2020-01-01', fim: '2020-01-10', motivo: 'Antigo' },
-        { inicio: '2999-12-20', fim: '2999-12-31', motivo: 'Férias' },
-        { inicio: '2999-06-01', fim: '2999-06-01', motivo: '' },
-      ],
+      dadosGerais: { nomeClinica: 'Clínica X' }, horarios: [], convenios: [], mensagensBot: {}, preparoExames: [],
     });
+    Bloqueio.find.mockResolvedValue([
+      { inicio: '2999-12-20', fim: '2999-12-31', horaInicio: '', horaFim: '', motivo: 'Férias' },
+      { inicio: '2999-06-01', fim: '2999-06-01', horaInicio: '13:00', horaFim: '18:00', motivo: '' },
+    ]);
     const texto = await buildContextoParaIA('owner-1');
-    expect(texto).toContain('Dias sem atendimento (agenda fechada): 2999-12-20 a 2999-12-31 (Férias), 2999-06-01');
-    expect(texto).not.toContain('Antigo');
+    expect(Bloqueio.find.mock.calls[0][0].ownerId).toBe('owner-1');
+    expect(texto).toContain(
+      'Agenda bloqueada (sem atendimento): 2999-06-01 das 13:00 às 18:00; 2999-12-20 a 2999-12-31 (Férias)'
+    );
   });
 
-  it('não menciona dias sem atendimento quando não há bloqueios', async () => {
+  it('não menciona bloqueio quando não há nenhum', async () => {
     ClinicConfig.findOne.mockResolvedValue({
       dadosGerais: {}, horarios: [], convenios: [], mensagensBot: {}, preparoExames: [],
     });
-    expect(await buildContextoParaIA('owner-1')).not.toContain('Dias sem atendimento');
+    Bloqueio.find.mockResolvedValue([]);
+    expect(await buildContextoParaIA('owner-1')).not.toContain('Agenda bloqueada');
   });
 
   const configComMedicos = (extra = {}) => ({
