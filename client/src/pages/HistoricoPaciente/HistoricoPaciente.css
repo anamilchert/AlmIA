@@ -724,3 +724,19 @@
 .an-banner-btn:hover{
   border-color:var(--blue-400);
 }
+
+.grav{margin-bottom:14px}
+.grav-caixa{border:1px solid var(--gray-100);background:#fff;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.grav-linha{flex-direction:row;align-items:center;gap:14px}
+.grav-btn{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:8px;border:1px solid var(--gray-200);background:#fff;color:var(--gray-600);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer}
+.grav-btn:hover{border-color:var(--blue-400);color:var(--blue-600)}
+.grav-texto{margin:0;font-size:13px;color:var(--gray-600);line-height:1.5}
+.grav-consentimento{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--gray-800);cursor:pointer}
+.grav-acoes{display:flex;gap:8px;justify-content:flex-end;margin-left:auto}
+.grav-estado{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--gray-600)}
+.grav-ponto{width:10px;height:10px;border-radius:50%;background:var(--gray-300)}
+.grav-estado.ativo .grav-ponto{background:#d92d20;animation:grav-pulso 1.2s ease-in-out infinite}
+.grav-tempo{font-family:var(--mono);font-size:14px;color:var(--gray-800)}
+.an-nova-ia{font-size:12px;font-weight:600;color:var(--blue-700);background:var(--blue-50);border:1px solid var(--blue-100);border-radius:8px;padding:8px 10px}
+@keyframes grav-pulso{0%,100%{opacity:1}50%{opacity:.35}}
+
