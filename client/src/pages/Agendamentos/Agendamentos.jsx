@@ -152,7 +152,7 @@ export default function Agendamentos() {
     const agora = new Date();
     return new Date(agora.getFullYear(), agora.getMonth(), 1);
   });
-  const [diaSelecionado, setDiaSelecionado] = useState(null);
+  const [diaSelecionado, setDiaSelecionado] = useState(() => chaveDia(new Date()));
   const [excluindoId, setExcluindoId] = useState(null);
   const [horarios, setHorarios] = useState([]);
 
