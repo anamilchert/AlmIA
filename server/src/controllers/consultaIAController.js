@@ -2,6 +2,18 @@ const { transcreverAudio, resumirConsulta } = require('../services/consultaIASer
 
 const LIMITE_TRANSCRICAO = 150000;
 
+function descreverFalha(err) {
+  return `status=${err.status ?? '-'} code=${err.code ?? '-'} ${err.message}`;
+}
+
+function mensagemDaFalha(err, padrao) {
+  if (err.status === 401) return 'A chave da OpenAI foi recusada. Confira OPENAI_API_KEY no servidor.';
+  if (err.status === 404) return 'O modelo ou o serviço de áudio não está disponível na OpenAI configurada.';
+  if (err.status === 429) return 'O limite de uso da OpenAI foi atingido. Tente de novo em instantes.';
+  if (err.status === 400) return 'A OpenAI não aceitou esse áudio.';
+  return padrao;
+}
+
 async function transcrever(req, res) {
   try {
     const arquivo = req.file;
@@ -15,8 +27,8 @@ async function transcrever(req, res) {
     const texto = await transcreverAudio({ buffer: arquivo.buffer, mimetype: arquivo.mimetype });
     res.json({ texto });
   } catch (err) {
-    console.error('[Consulta IA] Falha ao transcrever:', err.message);
-    res.status(502).json({ erro: 'Não foi possível transcrever o áudio agora.' });
+    console.error('[Consulta IA] Falha ao transcrever:', descreverFalha(err));
+    res.status(502).json({ erro: mensagemDaFalha(err, 'Não foi possível transcrever o áudio agora.') });
   }
 }
 
@@ -36,8 +48,8 @@ async function resumir(req, res) {
     }
     res.json({ resumo });
   } catch (err) {
-    console.error('[Consulta IA] Falha ao resumir:', err.message);
-    res.status(502).json({ erro: 'Não foi possível resumir a consulta agora.' });
+    console.error('[Consulta IA] Falha ao resumir:', descreverFalha(err));
+    res.status(502).json({ erro: mensagemDaFalha(err, 'Não foi possível resumir a consulta agora.') });
   }
 }
 
