@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -18,8 +18,8 @@ vi.mock('../../src/api/pacienteApi', () => ({ listarPacientes: vi.fn(), criarPac
 vi.mock('../../src/api/clinicConfigApi', () => ({ getClinicConfig: vi.fn() }));
 vi.mock('../../src/context/AuthContext', () => ({ useAuth: vi.fn() }));
 
-const futuro = new Date(Date.now() + 3600 * 1000).toISOString();
-const passado = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString();
+const futuro = new Date(2026, 11, 16, 15, 0, 0).toISOString();
+const passado = new Date(2026, 11, 14, 10, 0, 0).toISOString();
 
 const agendamentos = [
   { _id: 'ag1', nome: 'Ana Souza', especialidade: 'Ortopedia', medico: 'Dr. Ricardo', data: futuro, status: 'confirmado' },
@@ -43,11 +43,35 @@ function renderizar() {
   );
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 16, 12, 0, 0));
   listarAgendamentos.mockResolvedValue(agendamentos);
   useAuth.mockReturnValue({ usuario: { id: 'u1', papel: 'gestor' } });
   getClinicConfig.mockResolvedValue({ horarios: [] });
+});
+
+describe('Agendamentos — dia inicial', () => {
+  it('abre no dia de hoje, mostrando só as consultas dele', async () => {
+    renderizar();
+
+    expect(await screen.findByText('Ana Souza')).toBeInTheDocument();
+    expect(screen.queryByText('Caio Reis')).not.toBeInTheDocument();
+  });
+
+  it('clicar no dia selecionado mostra todos os dias do mês', async () => {
+    renderizar();
+    await screen.findByText('Ana Souza');
+
+    await userEvent.click(screen.getByRole('button', { name: /^16/ }));
+
+    expect(await screen.findByText('Caio Reis')).toBeInTheDocument();
+  });
 });
 
 describe('Agendamentos — atender', () => {
@@ -68,7 +92,6 @@ describe('Agendamentos — atender', () => {
   });
 
   it('mantém Atender até o fim do expediente do dia', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 9, 15, 0, 0));
     const nomes = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
     getClinicConfig.mockResolvedValue({
@@ -80,11 +103,9 @@ describe('Agendamentos — atender', () => {
     renderizar();
 
     expect(await screen.findByRole('button', { name: 'Atender Gustavo Socha' })).toBeInTheDocument();
-    vi.useRealTimers();
   });
 
   it('esconde Atender depois do fim do expediente do dia', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 9, 19, 0, 0));
     const nomes = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
     getClinicConfig.mockResolvedValue({
@@ -97,11 +118,11 @@ describe('Agendamentos — atender', () => {
 
     await screen.findByText('Gustavo Socha');
     expect(screen.queryByRole('button', { name: 'Atender Gustavo Socha' })).not.toBeInTheDocument();
-    vi.useRealTimers();
   });
 
   it('não mostra Atender em consulta de dias anteriores', async () => {
     renderizar();
+    await userEvent.click(await screen.findByRole('button', { name: /^16/ }));
     await screen.findByText('Caio Reis');
     expect(screen.queryByRole('button', { name: 'Atender Caio Reis' })).not.toBeInTheDocument();
   });

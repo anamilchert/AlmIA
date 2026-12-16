@@ -6,12 +6,14 @@ jest.mock('../../src/models/Anotacao', () => ({
 jest.mock('../../src/models/Paciente', () => ({ findOne: jest.fn() }));
 jest.mock('../../src/models/Agendamento', () => ({ findOne: jest.fn() }));
 jest.mock('../../src/models/Receita', () => ({ updateMany: jest.fn() }));
+jest.mock('../../src/models/Atestado', () => ({ updateMany: jest.fn() }));
 jest.mock('../../src/models/Usuario', () => ({ findById: jest.fn() }));
 
 const Anotacao = require('../../src/models/Anotacao');
 const Paciente = require('../../src/models/Paciente');
 const Agendamento = require('../../src/models/Agendamento');
 const Receita = require('../../src/models/Receita');
+const Atestado = require('../../src/models/Atestado');
 const Usuario = require('../../src/models/Usuario');
 const {
   criarAnotacao, atualizarAnotacao, removerAnotacao
@@ -169,6 +171,10 @@ describe('removerAnotacao', () => {
       { ownerId: 'o1', anotacaoId: 'a1' },
       { $set: { anotacaoId: null } }
     );
+    expect(Atestado.updateMany).toHaveBeenCalledWith(
+      { ownerId: 'o1', anotacaoId: 'a1' },
+      { $set: { anotacaoId: null } }
+    );
     expect(Anotacao.deleteOne).toHaveBeenCalledWith({ _id: 'a1', ownerId: 'o1' });
     expect(res.json).toHaveBeenCalledWith({ ok: true });
   });
@@ -180,6 +186,7 @@ describe('removerAnotacao', () => {
     expect(res.status).toHaveBeenCalledWith(403);
     expect(Anotacao.deleteOne).not.toHaveBeenCalled();
     expect(Receita.updateMany).not.toHaveBeenCalled();
+    expect(Atestado.updateMany).not.toHaveBeenCalled();
   });
 
   it('devolve 404 quando não existe', async () => {

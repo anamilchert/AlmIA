@@ -454,6 +454,11 @@
 }
 
 .an-banner{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
   background:var(--blue-50);
   border:1px solid var(--blue-100);
   color:var(--blue-600);
@@ -693,4 +698,29 @@
 .an-nao{
   background:var(--gray-100);
   color:var(--gray-600);
+}
+
+.an-banner-acoes{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+}
+
+.an-banner-btn{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  background:#fff;
+  border:1.5px solid var(--blue-100);
+  color:var(--blue-600);
+  border-radius:8px;
+  padding:6px 12px;
+  font-size:12.5px;
+  font-weight:700;
+  font-family:inherit;
+  cursor:pointer;
+}
+
+.an-banner-btn:hover{
+  border-color:var(--blue-400);
 }

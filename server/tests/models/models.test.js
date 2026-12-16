@@ -4,6 +4,7 @@ describe('models', () => {
   it.each([
     'Agendamento',
     'Anotacao',
+    'Atestado',
     'ClinicConfig',
     'Conversa',
     'Paciente',

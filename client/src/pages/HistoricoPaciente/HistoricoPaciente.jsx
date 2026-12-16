@@ -12,6 +12,8 @@ import NovaAnotacao from './NovaAnotacao';
 import AnotacaoCard from './AnotacaoCard';
 import ModalReceita from '../Receituario/ModalReceita';
 import VisualizarReceita from '../Receituario/VisualizarReceita';
+import ModalAtestado from '../Atestados/ModalAtestado';
+import VisualizarAtestado from '../Atestados/VisualizarAtestado';
 import { criarAnotacao, atualizarAnotacao, removerAnotacao } from '../../api/anotacaoApi';
 import { useAuth } from '../../context/AuthContext';
 import './HistoricoPaciente.css';
@@ -26,7 +28,8 @@ const ICONE_EVENTO = {
   conversa_ia: <MessagesSquare size={14} />,
   conversa_humano: <UserCheck size={14} />,
   anotacao: <NotebookPen size={14} />,
-  receita: <FileText size={14} />
+  receita: <FileText size={14} />,
+  atestado: <FileCheck size={14} />
 };
 
 const COR_EVENTO = {
@@ -39,7 +42,8 @@ const COR_EVENTO = {
   conversa_ia: 'green',
   conversa_humano: 'amber',
   anotacao: 'blue',
-  receita: 'green'
+  receita: 'green',
+  atestado: 'green'
 };
 
 function calcularIdade(dataNascimento) {
@@ -81,17 +85,19 @@ export default function HistoricoPaciente() {
   const [criandoAnotacao, setCriandoAnotacao] = useState(Boolean(agendamentoId) && ehGestor);
   const [receitaPara, setReceitaPara] = useState(null);
   const [receitaAberta, setReceitaAberta] = useState(null);
+  const [atestadoPara, setAtestadoPara] = useState(null);
+  const [atestadoAberto, setAtestadoAberto] = useState(null);
 
   useEffect(() => {
     setCarregando(true);
-    obterPaciente(id)
+    obterPaciente(id, agendamentoId)
       .then(setDados)
       .catch(() => setDados(null))
       .finally(() => setCarregando(false));
-  }, [id]);
+  }, [id, agendamentoId]);
 
   function recarregar() {
-    return obterPaciente(id).then(setDados);
+    return obterPaciente(id, agendamentoId).then(setDados);
   }
 
   async function salvarAnotacao(texto) {
@@ -116,10 +122,23 @@ export default function HistoricoPaciente() {
     setReceitaAberta(nova);
   }
 
+  async function aoEmitirAtestado(novo) {
+    setAtestadoPara(null);
+    await recarregar().catch(() => null);
+    setAtestadoAberto(novo);
+  }
+
   if (carregando) return <div className="historico-loading">Carregando...</div>;
   if (!dados) return <div className="historico-loading">Paciente não encontrado.</div>;
 
-  const { paciente, timeline, stats } = dados;
+  const { paciente, timeline, stats, agendamento } = dados;
+  const anotacaoDaConsulta = agendamentoId
+    ? timeline.find((ev) => ev.tipo === 'anotacao' && ev.agendamentoId === agendamentoId)
+    : null;
+
+  function emitirNoAtendimento(abrir) {
+    abrir({ id: anotacaoDaConsulta?.id || null, medico: agendamento?.medico || '' });
+  }
   const iniciais = paciente.nome.split(' ').slice(0, 2).map((n) => n[0]).join('').toUpperCase();
   const idade = calcularIdade(paciente.dataNascimento);
 
@@ -208,7 +227,17 @@ export default function HistoricoPaciente() {
         <main className="historico-main">
           {agendamentoId && ehGestor && (
             <div className="an-banner">
-              Você abriu este paciente pela agenda. As anotações novas ficam ligadas a essa consulta.
+              <span>
+                Você abriu este paciente pela agenda. As anotações novas ficam ligadas a essa consulta.
+              </span>
+              <span className="an-banner-acoes">
+                <button type="button" className="an-banner-btn" onClick={() => emitirNoAtendimento(setAtestadoPara)}>
+                  <FileCheck size={14} /> Emitir atestado
+                </button>
+                <button type="button" className="an-banner-btn" onClick={() => emitirNoAtendimento(setReceitaPara)}>
+                  <FileText size={14} /> Emitir receita
+                </button>
+              </span>
             </div>
           )}
 
@@ -255,6 +284,8 @@ export default function HistoricoPaciente() {
                         onExcluir={excluirAnotacao}
                         onAdicionarReceita={(anotacao) => setReceitaPara(anotacao)}
                         onVerReceita={setReceitaAberta}
+                        onAdicionarAtestado={(anotacao) => setAtestadoPara(anotacao)}
+                        onVerAtestado={setAtestadoAberto}
                       />
                     ) : (
                       <>
@@ -263,6 +294,11 @@ export default function HistoricoPaciente() {
                           <div className="tl-tags">
                             {ev.tags.map((t, j) => <span className="tl-tag" key={j}>{t}</span>)}
                           </div>
+                        )}
+                        {ev.tipo === 'atestado' && (
+                          <button type="button" className="an-link" onClick={() => setAtestadoAberto(ev.atestado)}>
+                            <FileCheck size={13} /> Ver atestado
+                          </button>
                         )}
                         {ev.tipo === 'receita' && (
                           <button type="button" className="an-link" onClick={() => setReceitaAberta(ev.receita)}>
@@ -285,6 +321,18 @@ export default function HistoricoPaciente() {
               onFechar={() => setReceitaPara(null)}
               onSalvo={aoEmitirReceita}
             />
+          )}
+          {atestadoPara && (
+            <ModalAtestado
+              pacienteInicial={paciente}
+              anotacaoId={atestadoPara.id}
+              medicoInicial={atestadoPara.medico}
+              onFechar={() => setAtestadoPara(null)}
+              onSalvo={aoEmitirAtestado}
+            />
+          )}
+          {atestadoAberto && (
+            <VisualizarAtestado atestado={atestadoAberto} onFechar={() => setAtestadoAberto(null)} />
           )}
           {receitaAberta && (
             <VisualizarReceita receita={receitaAberta} onFechar={() => setReceitaAberta(null)} />

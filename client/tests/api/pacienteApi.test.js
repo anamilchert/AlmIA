@@ -14,6 +14,7 @@ beforeEach(() => {
 // [função, chamada, trecho esperado da URL, método HTTP, mensagem de erro]
 const casos = [
   ['listarPacientes', () => listarPacientes(), '/api/pacientes', undefined, 'Erro ao listar pacientes'],
+  ['obterPaciente com consulta', () => obterPaciente('3', 'ag1'), '/api/pacientes/3?agendamento=ag1', undefined, 'Erro ao buscar paciente'],
   ['obterPaciente', () => obterPaciente('3'), '/api/pacientes/3', undefined, 'Erro ao buscar paciente'],
   ['criarPaciente', () => criarPaciente({ nome: 'Maria' }), '/api/pacientes', 'POST', 'Erro ao cadastrar paciente'],
   ['atualizarPaciente', () => atualizarPaciente('3', { endereco: { rua: 'Rua A' } }), '/api/pacientes/3', 'PATCH', 'Erro ao atualizar paciente'],

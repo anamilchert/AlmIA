@@ -23,9 +23,28 @@ function eventoReceita(r) {
   };
 }
 
+const TITULO_ATESTADO = {
+  afastamento: 'Atestado de afastamento',
+  comparecimento: 'Declaração de comparecimento',
+  acompanhante: 'Atestado de acompanhante'
+};
+
+function eventoAtestado(a) {
+  return {
+    tipo: 'atestado',
+    id: String(a._id),
+    titulo: TITULO_ATESTADO[a.tipo] || 'Atestado',
+    data: a.emitidoEm,
+    detalhe: a.texto,
+    tags: [a.status === 'cancelado' ? 'cancelado' : null].filter(Boolean),
+    atestado: a
+  };
+}
+
 function buildTimelinePaciente(paciente, extras = {}) {
   const anotacoes = extras.anotacoes || [];
   const receitas = extras.receitas || [];
+  const atestados = extras.atestados || [];
   const eventos = [];
 
   eventos.push({
@@ -65,6 +84,7 @@ function buildTimelinePaciente(paciente, extras = {}) {
     eventos.push({
       tipo: 'anotacao',
       id: String(a._id),
+      agendamentoId: a.agendamentoId ? String(a.agendamentoId) : null,
       titulo: 'Anotação da consulta',
       data: a.criadaEm,
       detalhe: a.texto,
@@ -74,13 +94,18 @@ function buildTimelinePaciente(paciente, extras = {}) {
       especialidade: a.especialidade || '',
       consultaEm: a.consultaEm || null,
       editadaEm: a.editadaEm || null,
-      receitas: receitas.filter((r) => String(r.anotacaoId) === String(a._id))
+      receitas: receitas.filter((r) => String(r.anotacaoId) === String(a._id)),
+      atestados: atestados.filter((t) => String(t.anotacaoId) === String(a._id))
     });
   });
 
   receitas
     .filter((r) => !r.anotacaoId || !idsAnotacoes.has(String(r.anotacaoId)))
     .forEach((r) => eventos.push(eventoReceita(r)));
+
+  atestados
+    .filter((t) => !t.anotacaoId || !idsAnotacoes.has(String(t.anotacaoId)))
+    .forEach((t) => eventos.push(eventoAtestado(t)));
 
   return eventos.sort((a, b) => new Date(b.data) - new Date(a.data));
 }
