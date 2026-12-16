@@ -25,6 +25,13 @@ vi.mock('../../src/api/atestadoApi', () => ({ criarAtestado: vi.fn() }));
 vi.mock('../../src/api/clinicConfigApi', () => ({ getClinicConfig: vi.fn() }));
 vi.mock('../../src/context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../src/api/cepApi', () => ({ buscarCep: vi.fn() }));
+vi.mock('../../src/pages/HistoricoPaciente/GravadorConsulta', async () => {
+  const { createElement } = await import('react');
+  return {
+    default: ({ onResumo }) =>
+      createElement('button', { type: 'button', onClick: () => onResumo('Queixa principal: dor no joelho.') }, 'Simular resumo da IA'),
+  };
+});
 
 const ENDERECO = {
   cep: '89201-100', rua: 'Rua A', numero: '10', complemento: 'ap 5', bairro: 'Centro', cidade: 'Joinville', estado: 'SC',
@@ -531,3 +538,76 @@ describe('HistoricoPaciente — atendimento pela agenda', () => {
     expect(screen.queryByRole('button', { name: /Emitir atestado/ })).not.toBeInTheDocument();
   });
 });
+
+describe('HistoricoPaciente — resumo da consulta por IA', () => {
+  const COM_CONSULTA = () => ({
+    ...resposta({}),
+    agendamento: { _id: 'ag1', medico: 'Dr. Ricardo', especialidade: 'Ortopedia', data: '2026-12-15T15:00:00.000Z' },
+  });
+
+  it('mostra o gravador só no atendimento pela agenda, para o gestor', async () => {
+    obterPaciente.mockResolvedValue(COM_CONSULTA());
+    renderizar('/pacientes/p1?agendamento=ag1');
+    expect(await screen.findByRole('button', { name: 'Simular resumo da IA' })).toBeInTheDocument();
+  });
+
+  it('não mostra o gravador ao abrir o paciente fora do atendimento', async () => {
+    obterPaciente.mockResolvedValue(resposta());
+    renderizar();
+    await screen.findByText('Linha do tempo — interações');
+    expect(screen.queryByRole('button', { name: 'Simular resumo da IA' })).not.toBeInTheDocument();
+  });
+
+  it('não mostra o gravador para a recepção', async () => {
+    useAuth.mockReturnValue({ usuario: { id: 'u2', nome: 'Mariana', papel: 'recepcao' } });
+    obterPaciente.mockResolvedValue(COM_CONSULTA());
+    renderizar('/pacientes/p1?agendamento=ag1');
+    await screen.findByText('Linha do tempo — interações');
+    expect(screen.queryByRole('button', { name: 'Simular resumo da IA' })).not.toBeInTheDocument();
+  });
+
+  it('coloca o resumo na anotação aberta e salva o que o médico revisou', async () => {
+    obterPaciente.mockResolvedValue(COM_CONSULTA());
+    criarAnotacao.mockResolvedValue({});
+    renderizar('/pacientes/p1?agendamento=ag1');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Simular resumo da IA' }));
+
+    const campo = screen.getByLabelText('Nova anotação');
+    expect(campo).toHaveValue('Queixa principal: dor no joelho.');
+    expect(screen.getByText(/Resumo gerado por IA/)).toBeInTheDocument();
+
+    await userEvent.type(campo, ' Sem febre.');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar anotação' }));
+
+    expect(criarAnotacao).toHaveBeenCalledWith({
+      pacienteId: 'p1', agendamentoId: 'ag1', texto: 'Queixa principal: dor no joelho. Sem febre.',
+    });
+  });
+
+  it('reabre a anotação com o resumo depois de cancelada', async () => {
+    obterPaciente.mockResolvedValue(COM_CONSULTA());
+    renderizar('/pacientes/p1?agendamento=ag1');
+    await screen.findByLabelText('Nova anotação');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByLabelText('Nova anotação')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Simular resumo da IA' }));
+    expect(screen.getByLabelText('Nova anotação')).toHaveValue('Queixa principal: dor no joelho.');
+  });
+
+  it('não reaproveita o resumo numa anotação aberta depois de salvar', async () => {
+    obterPaciente.mockResolvedValue(COM_CONSULTA());
+    criarAnotacao.mockResolvedValue({});
+    renderizar('/pacientes/p1?agendamento=ag1');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Simular resumo da IA' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar anotação' }));
+    await waitFor(() => expect(screen.queryByLabelText('Nova anotação')).not.toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole('button', { name: /Nova anotação/ }));
+    expect(screen.getByLabelText('Nova anotação')).toHaveValue('');
+  });
+});
+

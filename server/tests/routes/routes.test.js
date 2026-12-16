@@ -7,6 +7,7 @@ describe('rotas', () => {
     'cidRoutes',
     'authRoutes',
     'clinicConfig.routes',
+    'consultaIARoutes',
     'conversaRoutes',
     'dashboardRoutes',
     'pacienteRoutes',

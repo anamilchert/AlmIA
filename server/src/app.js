@@ -11,7 +11,7 @@ const origens = process.env.CORS_ORIGINS
   : ORIGENS_PADRAO;
 
 app.use(cors({ origin: origens }));
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/whatsapp', require('./routes/whatsappRoutes'));
@@ -25,6 +25,7 @@ app.use('/api/receitas', autenticar, require('./routes/receitaRoutes'));
 app.use('/api/atestados', autenticar, require('./routes/atestadoRoutes'));
 app.use('/api/cids', autenticar, require('./routes/cidRoutes'));
 app.use('/api/anotacoes', autenticar, require('./routes/anotacaoRoutes'));
+app.use('/api/consulta-ia', autenticar, require('./routes/consultaIARoutes'));
 app.use('/api/dashboard', autenticar, require('./routes/dashboardRoutes'));
 
 app.get('/api/health', health);
