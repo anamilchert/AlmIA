@@ -1,7 +1,7 @@
 const Agendamento = require('../models/Agendamento');
 const Paciente = require('../models/Paciente');
-const ClinicConfig = require('../models/ClinicConfig');
-const { diaDe, acharBloqueio, mensagemBloqueio } = require('../utils/bloqueios');
+const Bloqueio = require('../models/Bloqueio');
+const { diaDe, horaDe, bloqueioNoHorario, mensagemBloqueio } = require('../utils/bloqueios');
 const { buscarPacientePorTelefone } = require('./pacienteController');
   const { finalizarAgendamentosVencidos } = require('../services/finalizarAgendamentos');
 
@@ -35,9 +35,12 @@ async function criarAgendamento(req, res) {
     if (!nome || !especialidade || !data) {
       return res.status(400).json({ erro: 'Nome, especialidade e data são obrigatórios.' });
     }
-    const config = await ClinicConfig.findOne({ owner: req.ownerId });
-    const bloqueio = acharBloqueio(config?.bloqueios, diaDe(data));
-    if (bloqueio) return res.status(409).json({ erro: mensagemBloqueio(bloqueio) });
+    if (!Number.isNaN(new Date(data).getTime())) {
+      const dia = diaDe(data);
+      const bloqueios = await Bloqueio.find({ ownerId: req.ownerId, inicio: { $lte: dia }, fim: { $gte: dia } });
+      const bloqueio = bloqueioNoHorario(bloqueios, dia, horaDe(data));
+      if (bloqueio) return res.status(409).json({ erro: mensagemBloqueio(bloqueio) });
+    }
     const novo = await Agendamento.create({ ...req.body, ownerId: req.ownerId });
     res.status(201).json(novo);
   } catch (err) {
