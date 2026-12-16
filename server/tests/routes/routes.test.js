@@ -3,6 +3,7 @@ describe('rotas', () => {
     'agendamentoRoutes',
     'anotacaoRoutes',
     'atestadoRoutes',
+    'bloqueioRoutes',
     'cidRoutes',
     'authRoutes',
     'clinicConfig.routes',
