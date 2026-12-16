@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Bot, Check, X, ChevronLeft, ChevronRight, Trash2, Stethoscope, CalendarOff } from 'lucide-react';
+import { Plus, Bot, Check, X, ChevronLeft, ChevronRight, Trash2, Stethoscope, Lock } from 'lucide-react';
 import {
   listarAgendamentos, atualizarStatus, removerAgendamento, obterPacienteDoAgendamento
 } from '../../api/agendamentoApi';
+import { listarBloqueios, removerBloqueio } from '../../api/bloqueioApi';
 import { getClinicConfig } from '../../api/clinicConfigApi';
 import { useAuth } from '../../context/AuthContext';
-import { acharBloqueio, formatarPeriodo } from '../../utils/bloqueios';
+import {
+  bloqueiosDoDia, bloqueioDiaInteiro, ehDiaInteiro, formatarPeriodo, descreverHorario
+} from '../../utils/bloqueios';
 import ModalAgendamento from './ModalAgendamento';
+import ModalBloqueio from './ModalBloqueio';
 import './Agendamentos.css';
 
 const STATUS_LABEL = {
@@ -63,6 +67,13 @@ function formatarHora(iso) {
   return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
+function descricaoDoDia(doDia, trancado) {
+  if (!doDia.length) return undefined;
+  const motivo = doDia.find((b) => b.motivo)?.motivo;
+  const base = trancado ? 'Agenda trancada' : 'Agenda com horário bloqueado';
+  return motivo ? `${base}: ${motivo}` : base;
+}
+
 function Calendario({ mes, setMes, agendamentos, diaSelecionado, setDiaSelecionado, bloqueios }) {
   const ano = mes.getFullYear();
   const numMes = mes.getMonth();
@@ -113,21 +124,24 @@ function Calendario({ mes, setMes, agendamentos, diaSelecionado, setDiaSeleciona
           if (d === null) return <div key={`v${i}`} />;
           const chave = `${ano}-${pad(numMes + 1)}-${pad(d)}`;
           const info = resumo[chave];
-          const bloqueio = acharBloqueio(bloqueios, chave);
+          const doDia = bloqueiosDoDia(bloqueios, chave);
+          const trancado = doDia.some(ehDiaInteiro);
           const classes = [
             'cal-dia',
             chave === hoje ? 'hoje' : '',
             chave === diaSelecionado ? 'selecionado' : '',
-            bloqueio ? 'bloqueado' : ''
+            trancado ? 'bloqueado' : '',
+            doDia.length > 0 && !trancado ? 'parcial' : ''
           ].join(' ');
           return (
             <button
               key={chave}
               className={classes}
-              title={bloqueio ? `Agenda fechada${bloqueio.motivo ? `: ${bloqueio.motivo}` : ''}` : undefined}
+              title={descricaoDoDia(doDia, trancado)}
               onClick={() => setDiaSelecionado(chave === diaSelecionado ? null : chave)}
             >
               <span>{d}</span>
+              {trancado && <Lock size={10} className="cal-cadeado" aria-hidden="true" />}
               {info && (
                 <span className={`cal-marca ${info.pendentes > 0 ? 'pendente' : ''}`}>
                   {info.total}
@@ -160,6 +174,7 @@ export default function Agendamentos() {
   const [excluindoId, setExcluindoId] = useState(null);
   const [horarios, setHorarios] = useState([]);
   const [bloqueios, setBloqueios] = useState([]);
+  const [bloqueando, setBloqueando] = useState(false);
 
   function carregar() {
     setCarregando(true);
@@ -172,14 +187,11 @@ export default function Agendamentos() {
   useEffect(() => {
     carregar();
     getClinicConfig()
-      .then((config) => {
-        setHorarios(config?.horarios ?? []);
-        setBloqueios(config?.bloqueios ?? []);
-      })
-      .catch(() => {
-        setHorarios([]);
-        setBloqueios([]);
-      });
+      .then((config) => setHorarios(config?.horarios ?? []))
+      .catch(() => setHorarios([]));
+    listarBloqueios()
+      .then(setBloqueios)
+      .catch(() => setBloqueios([]));
   }, []);
 
   async function mudarStatus(id, status) {
@@ -201,6 +213,23 @@ export default function Agendamentos() {
     }
   }
 
+  function aoBloquear(novo) {
+    setBloqueios((lista) =>
+      [...lista, novo].sort((a, b) => a.inicio.localeCompare(b.inicio) || (a.horaInicio || '').localeCompare(b.horaInicio || ''))
+    );
+    setBloqueando(false);
+  }
+
+  async function liberar(id) {
+    setErro(null);
+    try {
+      await removerBloqueio(id);
+      setBloqueios((lista) => lista.filter((b) => b._id !== id));
+    } catch (err) {
+      setErro(err.message);
+    }
+  }
+
   async function excluir(id) {
     try {
       await removerAgendamento(id);
@@ -212,7 +241,8 @@ export default function Agendamentos() {
     }
   }
 
-  const bloqueioDoDia = diaSelecionado ? acharBloqueio(bloqueios, diaSelecionado) : null;
+  const bloqueiosSelecionado = diaSelecionado ? bloqueiosDoDia(bloqueios, diaSelecionado) : [];
+  const diaTrancado = diaSelecionado ? bloqueioDiaInteiro(bloqueios, diaSelecionado) !== null : false;
 
   const prefixoMes = `${mes.getFullYear()}-${pad(mes.getMonth() + 1)}`;
 
@@ -235,16 +265,31 @@ export default function Agendamentos() {
     <div className="agenda-page">
       <header className="agenda-topbar">
         <span className="agenda-title">Agendamentos</span>
-        <button className="agenda-btn agenda-btn-primary" onClick={() => setCriando(true)}>
-          <Plus size={15} strokeWidth={2} />
-          Novo agendamento
-        </button>
+        <div className="agenda-topo-acoes">
+          <button className="agenda-btn" onClick={() => setBloqueando(true)}>
+            <Lock size={15} strokeWidth={2} />
+            Bloquear agenda
+          </button>
+          <button className="agenda-btn agenda-btn-primary" onClick={() => setCriando(true)}>
+            <Plus size={15} strokeWidth={2} />
+            Novo agendamento
+          </button>
+        </div>
       </header>
+
+      {bloqueando && (
+        <ModalBloqueio
+          dataInicial={diaSelecionado}
+          onFechar={() => setBloqueando(false)}
+          onSalvo={aoBloquear}
+        />
+      )}
 
       {criando && (
         <ModalAgendamento
           dataInicial={diaSelecionado}
           agendamentos={agendamentos}
+          bloqueios={bloqueios}
           onFechar={() => setCriando(false)}
           onSalvo={() => { setCriando(false); carregar(); }}
         />
@@ -276,18 +321,30 @@ export default function Agendamentos() {
           bloqueios={bloqueios}
         />
 
-        <div className="agenda-lista">
-          {bloqueioDoDia && (
-            <div className="agenda-bloqueio" role="status">
-              <CalendarOff size={16} />
-              <div>
-                <strong>Agenda fechada {bloqueioDoDia.inicio === bloqueioDoDia.fim ? 'neste dia' : `de ${formatarPeriodo(bloqueioDoDia)}`}</strong>
-                {bloqueioDoDia.motivo && <span> — {bloqueioDoDia.motivo}</span>}
+        <div className={`agenda-lista ${diaTrancado ? 'travada' : ''}`}>
+          {bloqueiosSelecionado.map((b) => {
+            const inteiro = ehDiaInteiro(b);
+            return (
+              <div key={b._id} className={`agenda-bloqueio ${inteiro ? 'trancada' : ''}`} role="status">
+                <Lock size={inteiro ? 20 : 16} />
+                <div className="agenda-bloqueio-texto">
+                  <strong>
+                    {inteiro
+                      ? b.inicio === b.fim ? 'Agenda trancada neste dia' : `Agenda trancada de ${formatarPeriodo(b)}`
+                      : `Horário bloqueado ${descreverHorario(b)}`}
+                  </strong>
+                  {!inteiro && b.inicio !== b.fim && <span> ({formatarPeriodo(b)})</span>}
+                  {b.motivo && <span> — {b.motivo}</span>}
+                </div>
+                <button className="agenda-liberar" onClick={() => liberar(b._id)}
+                  aria-label={`Liberar bloqueio de ${formatarPeriodo(b)} ${descreverHorario(b)}`}>
+                  {inteiro ? 'Destravar' : 'Liberar'}
+                </button>
               </div>
-            </div>
-          )}
+            );
+          })}
           {carregando && <p className="agenda-vazio">Carregando...</p>}
-          {!carregando && visiveis.length === 0 && (
+          {!carregando && visiveis.length === 0 && !diaTrancado && (
             <p className="agenda-vazio">Nenhum agendamento encontrado.</p>
           )}
           {Object.entries(porDia).map(([dia, itens]) => (
