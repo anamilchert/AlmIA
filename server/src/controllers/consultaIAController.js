@@ -3,10 +3,16 @@ const { transcreverAudio, resumirConsulta } = require('../services/consultaIASer
 const LIMITE_TRANSCRICAO = 150000;
 
 function descreverFalha(err) {
-  return `status=${err.status ?? '-'} code=${err.code ?? '-'} ${err.message}`;
+  const causa = err.cause ? ` causa=${err.cause.code || err.cause.name || '-'} ${err.cause.message || ''}`.trimEnd() : '';
+  return `status=${err.status ?? '-'} code=${err.code ?? '-'} ${err.message}${causa}`;
+}
+
+function ehFalhaDeConexao(err) {
+  return !err.status && /connection|timed out/i.test(err.message || '');
 }
 
 function mensagemDaFalha(err, padrao) {
+  if (ehFalhaDeConexao(err)) return 'O servidor não conseguiu falar com a OpenAI. Confira a internet do servidor e o OPENAI_BASE_URL.';
   if (err.status === 401) return 'A chave da OpenAI foi recusada. Confira OPENAI_API_KEY no servidor.';
   if (err.status === 404) return 'O modelo ou o serviço de áudio não está disponível na OpenAI configurada.';
   if (err.status === 429) return 'O limite de uso da OpenAI foi atingido. Tente de novo em instantes.';
