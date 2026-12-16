@@ -2,6 +2,7 @@ const OpenAI = require('openai');
 
 const MODELO_TRANSCRICAO = process.env.OPENAI_MODEL_TRANSCRICAO || 'gpt-4o-mini-transcribe';
 const MODELO_RESUMO = process.env.OPENAI_MODEL_RESUMO || process.env.OPENAI_MODEL_CONVERSA || 'gpt-5.6-luna';
+const MODELO_ALTERNATIVO = 'whisper-1';
 const TIMEOUT_MS = 120000;
 const LIMITE_RESUMO = 4000;
 const SEM_CONTEUDO = '[SEM_CONTEUDO]';
@@ -52,15 +53,26 @@ function parametrosDoResumo() {
   return { max_tokens: 900 };
 }
 
+async function chamarTranscricao(arquivo, modelo) {
+  const resposta = await getClient().audio.transcriptions.create(
+    { file: arquivo, model: modelo, language: 'pt' },
+    { timeout: TIMEOUT_MS, maxRetries: 1 }
+  );
+  return String(resposta.text || '').trim();
+}
+
 async function transcreverAudio({ buffer, mimetype }) {
   const arquivo = await OpenAI.toFile(buffer, `consulta.${extensaoDe(mimetype)}`, {
     type: String(mimetype || 'audio/webm').split(';')[0]
   });
-  const resposta = await getClient().audio.transcriptions.create(
-    { file: arquivo, model: MODELO_TRANSCRICAO, language: 'pt' },
-    { timeout: TIMEOUT_MS, maxRetries: 1 }
-  );
-  return String(resposta.text || '').trim();
+
+  try {
+    return await chamarTranscricao(arquivo, MODELO_TRANSCRICAO);
+  } catch (err) {
+    if (err.status !== 404 || MODELO_TRANSCRICAO === MODELO_ALTERNATIVO) throw err;
+    console.error(`[Consulta IA] Modelo ${MODELO_TRANSCRICAO} não encontrado, tentando ${MODELO_ALTERNATIVO}`);
+    return chamarTranscricao(arquivo, MODELO_ALTERNATIVO);
+  }
 }
 
 async function resumirConsulta(transcricao) {
