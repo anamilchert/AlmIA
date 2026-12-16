@@ -19,15 +19,6 @@ const horarioDiaSchema = new mongoose.Schema(
   { _id: false }
 );
 
-const bloqueioSchema = new mongoose.Schema(
-  {
-    inicio: { type: String, required: true },
-    fim: { type: String, required: true },
-    motivo: { type: String, default: '', trim: true, maxlength: 120 },
-  },
-  { _id: false }
-);
-
 const preparoExameSchema = new mongoose.Schema(
   {
     nome: { type: String, required: true, trim: true },
@@ -75,8 +66,6 @@ const clinicConfigSchema = new mongoose.Schema(
         { dia: 'Dom', ativo: false, abertura: '', fechamento: '' },
       ],
     },
-
-    bloqueios: { type: [bloqueioSchema], default: [] },
 
     convenios: { type: [String], default: [] },
     listaEspecialidades: { type: [String], default: [] },
