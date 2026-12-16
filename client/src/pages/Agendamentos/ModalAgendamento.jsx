@@ -5,6 +5,7 @@ import EnderecoFields from '../../Components/EnderecoFields/EnderecoFields';
 import { ENDERECO_VAZIO, enderecoVazio, normalizarEndereco } from '../../utils/endereco';
 import { criarAgendamento } from '../../api/agendamentoApi';
 import { getClinicConfig } from '../../api/clinicConfigApi';
+import { acharBloqueio, mensagemBloqueio } from '../../utils/bloqueios';
 import './ModalAgendamento.css';
 
 function pad(n) {
@@ -176,7 +177,8 @@ export default function ModalAgendamento({ dataInicial, agendamentos, onFechar, 
 
   const diaSemana = DIAS[new Date(`${data}T12:00:00`).getDay()];
   const janela = (config.horarios ?? []).find((h) => h.dia === diaSemana);
-  const horariosDoDia = gerarHorarios(janela);
+  const bloqueio = acharBloqueio(config.bloqueios, data);
+  const horariosDoDia = bloqueio ? [] : gerarHorarios(janela);
 
   const ocupados = new Set(
     agendamentos
@@ -344,7 +346,11 @@ export default function ModalAgendamento({ dataInicial, agendamentos, onFechar, 
           <div className="mdl-campo">
             <span>Horário</span>
             {horariosDoDia.length === 0 ? (
-              config.horarios && <div className="mdl-dica">A clínica não atende nesse dia.</div>
+              bloqueio ? (
+                <div className="mdl-dica">{mensagemBloqueio(bloqueio)}</div>
+              ) : (
+                config.horarios && <div className="mdl-dica">A clínica não atende nesse dia.</div>
+              )
             ) : (
               <>
                 {renderGrade('Manhã', manha)}
