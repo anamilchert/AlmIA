@@ -49,6 +49,20 @@ describe('transcrever', () => {
     expect(res.json).toHaveBeenCalledWith({ erro: 'O arquivo enviado não é um áudio.' });
   });
 
+  it.each([
+    [401, 'A chave da OpenAI foi recusada. Confira OPENAI_API_KEY no servidor.'],
+    [404, 'O modelo ou o serviço de áudio não está disponível na OpenAI configurada.'],
+    [429, 'O limite de uso da OpenAI foi atingido. Tente de novo em instantes.'],
+    [400, 'A OpenAI não aceitou esse áudio.'],
+  ])('explica a falha %s da OpenAI e registra o detalhe no log', async (status, mensagem) => {
+    transcreverAudio.mockRejectedValue(Object.assign(new Error('detalhe'), { status, code: 'x' }));
+    const res = criarRes();
+    await transcrever({ file: arquivo() }, res);
+    expect(res.status).toHaveBeenCalledWith(502);
+    expect(res.json).toHaveBeenCalledWith({ erro: mensagem });
+    expect(erroSpy.mock.calls[0][1]).toBe(`status=${status} code=x detalhe`);
+  });
+
   it('retorna 502 sem vazar o texto do erro quando a IA falha', async () => {
     transcreverAudio.mockRejectedValue(new Error('chave inválida sk-123'));
     const res = criarRes();
