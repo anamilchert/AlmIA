@@ -2,6 +2,7 @@ const Agendamento = require('../models/Agendamento');
 const ClinicConfig = require('../models/ClinicConfig');
 const Paciente = require('../models/Paciente');
 const interpretarData = require('../utils/interpretarData');
+const { acharBloqueio, mensagemBloqueio } = require('../utils/bloqueios');
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const PASSO_MINUTOS = 30;
@@ -208,6 +209,9 @@ async function prepararDia(ownerId, { data, especialidade, medico, tipo_atendime
     }
     candidatos = [achado];
   }
+
+  const bloqueio = acharBloqueio(config.bloqueios, data);
+  if (bloqueio) return { erro: mensagemBloqueio(bloqueio) };
 
   const diaSemana = DIAS[dataLocal(data, '12:00').getUTCDay()];
   const janela = (config.horarios || []).find((h) => h.dia === diaSemana);
