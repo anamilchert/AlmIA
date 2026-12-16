@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import Atestados from '../../src/pages/Atestados/Atestados';
 import { listarAtestados, criarAtestado, cancelarAtestado } from '../../src/api/atestadoApi';
 import { listarPacientes } from '../../src/api/pacienteApi';
+import { buscarCid } from '../../src/api/cidApi';
 import { getClinicConfig } from '../../src/api/clinicConfigApi';
 
 vi.mock('../../src/api/atestadoApi', () => ({
@@ -12,6 +13,7 @@ vi.mock('../../src/api/atestadoApi', () => ({
   cancelarAtestado: vi.fn(),
 }));
 vi.mock('../../src/api/pacienteApi', () => ({ listarPacientes: vi.fn() }));
+vi.mock('../../src/api/cidApi', () => ({ buscarCid: vi.fn() }));
 vi.mock('../../src/api/clinicConfigApi', () => ({ getClinicConfig: vi.fn() }));
 
 const atestados = [
@@ -43,6 +45,11 @@ beforeEach(() => {
     ],
   });
   window.print = vi.fn();
+  buscarCid.mockImplementation(async (q) =>
+    q
+      ? { recomendados: false, resultados: [{ codigo: 'M54.5', descricao: 'Dor lombar baixa' }, { codigo: 'M54', descricao: 'Dorsalgia' }] }
+      : { recomendados: true, resultados: [{ codigo: 'J00', descricao: 'Nasofaringite aguda [resfriado comum]' }, { codigo: 'M54.5', descricao: 'Dor lombar baixa', usos: 9 }] }
+  );
 });
 
 describe('Atestados — lista', () => {
@@ -188,10 +195,85 @@ describe('ModalAtestado', () => {
 
     expect(modal.queryByLabelText('CID')).not.toBeInTheDocument();
     await userEvent.click(modal.getByLabelText(/autorizou informar o CID/));
-    await userEvent.type(modal.getByLabelText('CID'), 'M54.5');
+    await userEvent.type(modal.getByLabelText('Buscar CID'), 'lombar');
+    await userEvent.click(await modal.findByRole('option', { name: /M54\.5/ }));
+    expect(modal.getByText(/Dor lombar baixa/)).toBeInTheDocument();
     await userEvent.click(modal.getByRole('button', { name: 'Emitir atestado' }));
 
     expect(criarAtestado).toHaveBeenCalledWith(expect.objectContaining({ cid: 'M54.5', cidAutorizado: true }));
+  });
+
+  it('ao abrir a busca de CID mostra os mais usados da clínica', async () => {
+    const modal = await abrirModal();
+    await userEvent.click(modal.getByLabelText(/autorizou informar o CID/));
+    await userEvent.click(modal.getByLabelText('Buscar CID'));
+
+    expect(await modal.findByText('Mais usados')).toBeInTheDocument();
+    expect(modal.getByRole('option', { name: /J00/ })).toBeInTheDocument();
+    expect(buscarCid).toHaveBeenCalledWith('');
+  });
+
+  it('digitar a doença mostra os resultados e troca o título da lista', async () => {
+    const modal = await abrirModal();
+    await userEvent.click(modal.getByLabelText(/autorizou informar o CID/));
+    await userEvent.type(modal.getByLabelText('Buscar CID'), 'lombar');
+
+    expect(await modal.findByText('Resultados')).toBeInTheDocument();
+    expect(modal.getByRole('option', { name: /Dorsalgia/ })).toBeInTheDocument();
+    expect(buscarCid).toHaveBeenLastCalledWith('lombar');
+  });
+
+  it('escolhe o CID pelo teclado e permite trocar', async () => {
+    const modal = await abrirModal();
+    await userEvent.click(modal.getByLabelText(/autorizou informar o CID/));
+    await userEvent.click(modal.getByLabelText('Buscar CID'));
+    await modal.findByRole('option', { name: /J00/ });
+
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    expect(modal.getByText(/J00/)).toBeInTheDocument();
+    expect(modal.queryByLabelText('Buscar CID')).not.toBeInTheDocument();
+
+    await userEvent.click(modal.getByRole('button', { name: 'Trocar CID' }));
+    expect(await modal.findByLabelText('Buscar CID')).toBeInTheDocument();
+  });
+
+  it('aceita um código digitado que não está na lista', async () => {
+    buscarCid.mockResolvedValue({ recomendados: false, resultados: [] });
+    criarAtestado.mockResolvedValue({ ...atestados[0] });
+    const modal = await abrirModal();
+    await escolherPacienteEMedico(modal);
+    await userEvent.type(modal.getByLabelText('Dias de afastamento'), '2');
+    await userEvent.click(modal.getByLabelText(/autorizou informar o CID/));
+    await userEvent.type(modal.getByLabelText('Buscar CID'), 'u07.1');
+
+    await userEvent.click(await modal.findByRole('option', { name: /mesmo assim/ }));
+    await userEvent.click(modal.getByRole('button', { name: 'Emitir atestado' }));
+
+    expect(criarAtestado).toHaveBeenCalledWith(expect.objectContaining({ cid: 'U07.1', cidAutorizado: true }));
+  });
+
+  it('mostra aviso quando não acha CID e quando a busca falha', async () => {
+    buscarCid.mockResolvedValue({ recomendados: false, resultados: [] });
+    const modal = await abrirModal();
+    await userEvent.click(modal.getByLabelText(/autorizou informar o CID/));
+    await userEvent.type(modal.getByLabelText('Buscar CID'), 'zzzz');
+    expect(await modal.findByText('Nenhum CID encontrado.')).toBeInTheDocument();
+
+    buscarCid.mockRejectedValue(new Error('Erro ao buscar CID'));
+    await userEvent.type(modal.getByLabelText('Buscar CID'), 'a');
+    expect(await modal.findByText('Erro ao buscar CID')).toBeInTheDocument();
+  });
+
+  it('exige escolher o CID quando a opção está marcada', async () => {
+    const modal = await abrirModal();
+    await escolherPacienteEMedico(modal);
+    await userEvent.type(modal.getByLabelText('Dias de afastamento'), '2');
+    await userEvent.click(modal.getByLabelText(/autorizou informar o CID/));
+
+    await userEvent.click(modal.getByRole('button', { name: 'Emitir atestado' }));
+
+    expect(await modal.findByText('Escolha o CID ou desmarque a opção.')).toBeInTheDocument();
+    expect(criarAtestado).not.toHaveBeenCalled();
   });
 
   it('comparecimento: pede horários e não manda dias nem CID', async () => {
