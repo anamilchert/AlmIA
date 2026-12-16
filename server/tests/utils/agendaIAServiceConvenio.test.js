@@ -4,9 +4,11 @@ jest.mock('../../src/models/Agendamento', () => ({
   create: jest.fn(),
 }));
 jest.mock('../../src/models/ClinicConfig', () => ({ findOne: jest.fn() }));
+jest.mock('../../src/models/Bloqueio', () => ({ find: jest.fn() }));
 
 const Agendamento = require('../../src/models/Agendamento');
 const ClinicConfig = require('../../src/models/ClinicConfig');
+const Bloqueio = require('../../src/models/Bloqueio');
 const { ferramentas, horariosLivres, agendar } = require('../../src/services/agendaIAService');
 
 const OWNER = 'o1';
@@ -29,6 +31,7 @@ beforeEach(() => {
     doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval'],
   });
   ClinicConfig.findOne.mockResolvedValue(config());
+  Bloqueio.find.mockResolvedValue([]);
   Agendamento.find.mockResolvedValue([]);
   Agendamento.findOne.mockResolvedValue(null);
   Agendamento.create.mockResolvedValue({});
@@ -175,5 +178,55 @@ describe('agendar — tipo de atendimento', () => {
     expect(r.ok).toBe(true);
     expect(r).not.toHaveProperty('tipo_atendimento');
     expect(Agendamento.create.mock.calls[0][0]).toMatchObject({ tipoAtendimento: '' });
+  });
+});
+describe('bloqueio de agenda', () => {
+  const diaTodo = { inicio: '2026-11-16', fim: '2026-11-20', horaInicio: '', horaFim: '', motivo: 'Férias coletivas' };
+  const trecho = { inicio: TER, fim: TER, horaInicio: '09:00', horaFim: '10:00', motivo: 'Cirurgia' };
+
+  it('consulta os bloqueios do dia pedido', async () => {
+    await horariosLivres(OWNER, { data: TER });
+    expect(Bloqueio.find).toHaveBeenCalledWith({ ownerId: OWNER, inicio: { $lte: TER }, fim: { $gte: TER } });
+  });
+
+  it('horariosLivres informa que a clínica não atende no dia bloqueado', async () => {
+    Bloqueio.find.mockResolvedValue([diaTodo]);
+    await expect(horariosLivres(OWNER, { data: TER })).resolves.toEqual({
+      erro: 'A clínica não atende nesse dia (Férias coletivas).',
+    });
+  });
+
+  it('agendar recusa o dia bloqueado', async () => {
+    Bloqueio.find.mockResolvedValue([diaTodo]);
+    await expect(agendar(OWNER, contato, params)).resolves.toEqual({
+      erro: 'A clínica não atende nesse dia (Férias coletivas).',
+    });
+    expect(Agendamento.create).not.toHaveBeenCalled();
+  });
+
+  it('horariosLivres tira só os horários dentro do bloqueio parcial', async () => {
+    const livres = (await horariosLivres(OWNER, { data: TER })).horarios;
+    expect(livres).toContain('09:00');
+
+    Bloqueio.find.mockResolvedValue([trecho]);
+    const r = await horariosLivres(OWNER, { data: TER });
+    expect(r.erro).toBeUndefined();
+    expect(r.horarios).not.toContain('09:00');
+    expect(r.horarios).not.toContain('09:30');
+    expect(r.horarios).toContain('08:30');
+  });
+
+  it('agendar recusa horário dentro do bloqueio parcial e informa a faixa', async () => {
+    Bloqueio.find.mockResolvedValue([trecho]);
+    await expect(agendar(OWNER, contato, { data: TER, hora: '09:30' })).resolves.toEqual({
+      erro: 'A agenda está bloqueada das 09:00 às 10:00 (Cirurgia).',
+    });
+    expect(Agendamento.create).not.toHaveBeenCalled();
+  });
+
+  it('agendar aceita horário fora do bloqueio parcial', async () => {
+    Bloqueio.find.mockResolvedValue([trecho]);
+    const r = await agendar(OWNER, contato, { data: TER, hora: '08:30' });
+    expect(r.erro).toBeUndefined();
   });
 });

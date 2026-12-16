@@ -20,8 +20,10 @@ app.use('/api/clinic-config', autenticar, require('./routes/clinicConfig.routes'
 app.use('/api/pacientes', autenticar, require('./routes/pacienteRoutes'));
 app.use('/api/conversas', autenticar, require('./routes/conversaRoutes'));
 app.use('/api/agendamentos', autenticar, require('./routes/agendamentoRoutes'));
+app.use('/api/bloqueios', autenticar, require('./routes/bloqueioRoutes'));
 app.use('/api/receitas', autenticar, require('./routes/receitaRoutes'));
 app.use('/api/atestados', autenticar, require('./routes/atestadoRoutes'));
+app.use('/api/cids', autenticar, require('./routes/cidRoutes'));
 app.use('/api/anotacoes', autenticar, require('./routes/anotacaoRoutes'));
 app.use('/api/dashboard', autenticar, require('./routes/dashboardRoutes'));
 

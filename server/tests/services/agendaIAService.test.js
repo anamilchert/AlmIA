@@ -4,6 +4,7 @@ jest.mock('../../src/models/Agendamento', () => ({
   create: jest.fn(),
 }));
 jest.mock('../../src/models/ClinicConfig', () => ({ findOne: jest.fn() }));
+jest.mock('../../src/models/Bloqueio', () => ({ find: jest.fn() }));
 jest.mock('../../src/models/Paciente', () => ({
   findOne: jest.fn(),
   create: jest.fn(),

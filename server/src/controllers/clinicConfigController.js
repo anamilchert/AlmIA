@@ -1,4 +1,6 @@
 const ClinicConfig = require('../models/ClinicConfig');
+const Bloqueio = require('../models/Bloqueio');
+const { formatarPeriodoBloqueio } = require('../utils/bloqueios');
 
 
 exports.getConfig = async (req, res) => {
@@ -94,6 +96,14 @@ exports.buildContextoParaIA = async (ownerId) => {
     })
     .join('\n');
     
+  const hojeChave = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const bloqueios = await Bloqueio.find({ ownerId, fim: { $gte: hojeChave } });
+  const bloqueiosTexto = (bloqueios || [])
+    .slice()
+    .sort((a, b) => a.inicio.localeCompare(b.inicio))
+    .map(formatarPeriodoBloqueio)
+    .join('; ');
+
   return `
 Nome da clínica: ${config.dadosGerais.nomeClinica}
 Especialidades: ${especialidadesTexto}
@@ -101,7 +111,7 @@ Médicos:
 ${medicosTexto}
 Endereço: ${config.dadosGerais.endereco}
 Telefone: ${config.dadosGerais.telefonePrincipal}
-Horário de funcionamento: ${horariosTexto}
+Horário de funcionamento: ${horariosTexto}${bloqueiosTexto ? `\nAgenda bloqueada (sem atendimento): ${bloqueiosTexto}` : ''}
 Convênios aceitos: ${config.convenios.join(', ')}
 Consulta particular: a clínica atende particular
 

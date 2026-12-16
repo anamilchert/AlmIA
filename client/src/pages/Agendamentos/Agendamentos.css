@@ -63,3 +63,18 @@
 .status-concluido { background: var(--blue-50); color: var(--blue-600); }
 .agenda-atender { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--blue-100); background: var(--blue-50); color: var(--blue-500); border-radius: 20px; padding: 6px 12px; font-size: 12.5px; font-weight: 700; font-family: var(--font); cursor: pointer; white-space: nowrap; }
 .agenda-atender:hover { background: var(--blue-100); }
+.agenda-topo-acoes { display: flex; gap: 10px; }
+.cal-dia.bloqueado { background: repeating-linear-gradient(135deg, #fdf3e1, #fdf3e1 4px, #fff 4px, #fff 8px); color: var(--gray-400); }
+.cal-dia.bloqueado.selecionado { background: #001A6B; color: #fff; }
+.cal-dia.parcial::after { content: ''; position: absolute; bottom: 4px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: #d98a00; }
+.cal-cadeado { position: absolute; top: 3px; right: 4px; color: #b36b00; }
+.cal-dia.selecionado .cal-cadeado { color: #fff; }
+.agenda-bloqueio {
+  display: flex; align-items: center; gap: 10px; padding: 11px 14px; margin-bottom: 12px;
+  border-radius: 10px; background: #fdf3e1; border: 1px solid #f6d9a8; color: #8a5a00; font-size: 13px;
+}
+.agenda-bloqueio-texto { flex: 1; }
+.agenda-bloqueio.trancada { padding: 22px 18px; font-size: 14px; border-style: dashed; border-width: 2px; background: repeating-linear-gradient(135deg, #fdf3e1, #fdf3e1 10px, #fff8ec 10px, #fff8ec 20px); }
+.agenda-liberar { padding: 6px 14px; border-radius: 8px; border: 1px solid #e3b866; background: #fff; color: #8a5a00; font-size: 12.5px; font-weight: 600; font-family: var(--font); cursor: pointer; }
+.agenda-liberar:hover { background: #fdf3e1; }
+.agenda-lista.travada .agenda-dia { opacity: 0.5; }

@@ -3,6 +3,7 @@ import { X, Search } from 'lucide-react';
 import { listarPacientes } from '../../api/pacienteApi';
 import { criarAtestado } from '../../api/atestadoApi';
 import { getClinicConfig } from '../../api/clinicConfigApi';
+import CidSelect from './CidSelect';
 import { TIPOS_ATESTADO, hojeISO, dataParaEnvio, textoPadrao } from '../../utils/atestado';
 import '../Receituario/Receituario.css';
 import './Atestados.css';
@@ -87,6 +88,7 @@ export default function ModalAtestado({
     if (!data) return setErro('Informe a data.');
     if (afastamento && !(Number(dias) >= 1)) return setErro('Informe os dias de afastamento.');
     if (tipo === 'acompanhante' && !acompanhante.trim()) return setErro('Informe o nome do acompanhante.');
+    if (afastamento && informarCid && !cid) return setErro('Escolha o CID ou desmarque a opção.');
     if (!texto.trim()) return setErro('O texto do atestado não pode ficar vazio.');
     setErro(null);
     setSalvando(true);
@@ -267,12 +269,7 @@ export default function ModalAtestado({
                 O paciente autorizou informar o CID no atestado
               </label>
               {informarCid && (
-                <input
-                  aria-label="CID"
-                  placeholder="Ex.: M54.5"
-                  value={cid}
-                  onChange={(e) => setCid(e.target.value)}
-                />
+                <CidSelect value={cid} onChange={setCid} />
               )}
             </div>
           )}

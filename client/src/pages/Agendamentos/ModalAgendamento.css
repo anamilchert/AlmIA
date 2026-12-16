@@ -54,3 +54,13 @@
 .mdl-campo select:focus { border-color: var(--blue-400); }
 .mdl-campo select:disabled { background: var(--gray-50); color: var(--gray-400); }
 .mdl-dica { background: var(--amber-bg); color: var(--amber); font-size: 12.5px; padding: 10px 12px; border-radius: 8px; }
+
+.bloq-opcao { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--gray-600); cursor: pointer; }
+.bloq-escolha { display: flex; gap: 8px; }
+.bloq-radio { flex: 1; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1.5px solid var(--gray-200); border-radius: 8px; font-size: 13.5px; color: var(--gray-800); cursor: pointer; }
+.bloq-radio.ativo { border-color: #001A6B; background: var(--blue-50); font-weight: 600; }
+.bloq-periodos { display: flex; gap: 8px; }
+.bloq-chip { padding: 5px 14px; border-radius: 20px; border: 1px dashed var(--gray-200); background: #fff; color: var(--gray-600); font-size: 12px; font-weight: 600; font-family: var(--font); cursor: pointer; }
+.bloq-chip:hover { border-color: var(--blue-400); color: var(--blue-600); }
+.mdl-btn-primario { display: inline-flex; align-items: center; gap: 6px; }
+

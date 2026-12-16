@@ -5,6 +5,8 @@ describe('models', () => {
     'Agendamento',
     'Anotacao',
     'Atestado',
+    'Bloqueio',
+    'CidUso',
     'ClinicConfig',
     'Conversa',
     'Paciente',

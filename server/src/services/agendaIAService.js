@@ -2,6 +2,8 @@ const Agendamento = require('../models/Agendamento');
 const ClinicConfig = require('../models/ClinicConfig');
 const Paciente = require('../models/Paciente');
 const interpretarData = require('../utils/interpretarData');
+const Bloqueio = require('../models/Bloqueio');
+const { bloqueioDiaInteiro, bloqueioNoHorario, mensagemBloqueio } = require('../utils/bloqueios');
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const PASSO_MINUTOS = 30;
@@ -209,6 +211,10 @@ async function prepararDia(ownerId, { data, especialidade, medico, tipo_atendime
     candidatos = [achado];
   }
 
+  const bloqueios = await Bloqueio.find({ ownerId, inicio: { $lte: data }, fim: { $gte: data } });
+  const diaFechado = bloqueioDiaInteiro(bloqueios, data);
+  if (diaFechado) return { erro: mensagemBloqueio(diaFechado) };
+
   const diaSemana = DIAS[dataLocal(data, '12:00').getUTCDay()];
   const janela = (config.horarios || []).find((h) => h.dia === diaSemana);
   if (!janela || !janela.ativo) return { erro: `A clínica não atende em ${diaSemana}.` };
@@ -225,6 +231,7 @@ async function prepararDia(ownerId, { data, especialidade, medico, tipo_atendime
     candidatos,
     janela,
     ocupados,
+    bloqueios,
     diaSemana,
     convenio: convenioFinal
   };
@@ -254,10 +261,11 @@ async function horariosLivres(ownerId, params) {
   const preparado = await prepararDia(ownerId, params);
   if (preparado.erro) return { erro: preparado.erro };
 
-  const { especialidade, candidatos, janela, ocupados, diaSemana } = preparado;
+  const { especialidade, candidatos, janela, ocupados, bloqueios, diaSemana } = preparado;
   const agora = Date.now();
 
   const horarios = gerarHorarios(janela.abertura, janela.fechamento, janela.intervalos).filter((hora) => {
+    if (bloqueioNoHorario(bloqueios, params.data, hora)) return false;
     const inicio = dataLocal(params.data, hora).getTime();
     if (inicio <= agora) return false;
     return (
@@ -275,7 +283,7 @@ async function agendar(ownerId, contato, params) {
   const preparado = await prepararDia(ownerId, params);
   if (preparado.erro) return { erro: preparado.erro };
 
-  const { especialidade, candidatos, janela, ocupados, diaSemana, convenio } = preparado;
+  const { especialidade, candidatos, janela, ocupados, bloqueios, diaSemana, convenio } = preparado;
 
   const tipo = ['particular', 'convenio'].includes(params.tipo_atendimento)
     ? params.tipo_atendimento
@@ -285,6 +293,9 @@ async function agendar(ownerId, contato, params) {
   if (!gerarHorarios(janela.abertura, janela.fechamento, janela.intervalos).includes(params.hora)) {
     return { erro: 'Esse horário está fora do funcionamento da clínica.' };
   }
+
+  const bloqueioHorario = bloqueioNoHorario(bloqueios, params.data, params.hora);
+  if (bloqueioHorario) return { erro: mensagemBloqueio(bloqueioHorario) };
 
   const inicioDate = dataLocal(params.data, params.hora);
   const inicio = inicioDate.getTime();

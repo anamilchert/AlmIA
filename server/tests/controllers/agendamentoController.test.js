@@ -7,6 +7,7 @@ jest.mock('../../src/models/Agendamento', () => ({
 }));
 
 jest.mock('../../src/models/Paciente', () => ({ findOne: jest.fn(), create: jest.fn() }));
+jest.mock('../../src/models/Bloqueio', () => ({ find: jest.fn() }));
 jest.mock('../../src/controllers/pacienteController', () => ({ buscarPacientePorTelefone: jest.fn() }));
 jest.mock('../../src/services/finalizarAgendamentos', () => ({
   finalizarAgendamentosVencidos: jest.fn(),
@@ -15,6 +16,7 @@ const { finalizarAgendamentosVencidos } = require('../../src/services/finalizarA
 
 const Agendamento = require('../../src/models/Agendamento');
 const Paciente = require('../../src/models/Paciente');
+const Bloqueio = require('../../src/models/Bloqueio');
 const { buscarPacientePorTelefone } = require('../../src/controllers/pacienteController');
 const {
   listarAgendamentos, criarAgendamento, atualizarStatus, removerAgendamento, obterPacienteDoAgendamento
@@ -79,6 +81,60 @@ describe('criarAgendamento', () => {
       res
     );
     expect(res.status).toHaveBeenCalledWith(201);
+  });
+
+  it('recusa data dentro de um dia bloqueado', async () => {
+    Bloqueio.find.mockResolvedValue([
+      { inicio: '2026-12-20', fim: '2027-01-05', horaInicio: '', horaFim: '', motivo: 'Férias' },
+    ]);
+    const res = criarRes();
+    await criarAgendamento(
+      { ownerId: 'o1', body: { nome: 'Ana', especialidade: 'Ortopedia', data: '2026-12-24T13:00:00.000Z' } },
+      res
+    );
+    expect(Bloqueio.find).toHaveBeenCalledWith({
+      ownerId: 'o1', inicio: { $lte: '2026-12-24' }, fim: { $gte: '2026-12-24' },
+    });
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith({ erro: 'A clínica não atende nesse dia (Férias).' });
+    expect(Agendamento.create).not.toHaveBeenCalled();
+  });
+
+  it('recusa horário dentro de um bloqueio parcial', async () => {
+    Bloqueio.find.mockResolvedValue([
+      { inicio: '2026-12-22', fim: '2026-12-22', horaInicio: '13:00', horaFim: '18:00', motivo: '' },
+    ]);
+    const res = criarRes();
+    await criarAgendamento(
+      { ownerId: 'o1', body: { nome: 'Ana', especialidade: 'Ortopedia', data: '2026-12-22T17:00:00.000Z' } },
+      res
+    );
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith({ erro: 'A agenda está bloqueada das 13:00 às 18:00.' });
+  });
+
+  it('aceita horário fora do bloqueio parcial', async () => {
+    Bloqueio.find.mockResolvedValue([
+      { inicio: '2026-12-22', fim: '2026-12-22', horaInicio: '13:00', horaFim: '18:00', motivo: '' },
+    ]);
+    Agendamento.create.mockResolvedValue({ _id: '1' });
+    const res = criarRes();
+    await criarAgendamento(
+      { ownerId: 'o1', body: { nome: 'Ana', especialidade: 'Ortopedia', data: '2026-12-22T12:00:00.000Z' } },
+      res
+    );
+    expect(res.status).toHaveBeenCalledWith(201);
+  });
+
+  it('usa o dia local de São Paulo para checar o bloqueio', async () => {
+    Bloqueio.find.mockResolvedValue([{ inicio: '2026-12-24', fim: '2026-12-24', horaInicio: '', horaFim: '', motivo: '' }]);
+    const res = criarRes();
+    await criarAgendamento(
+      { ownerId: 'o1', body: { nome: 'Ana', especialidade: 'Ortopedia', data: '2026-12-25T01:30:00.000Z' } },
+      res
+    );
+    expect(Bloqueio.find.mock.calls[0][0].inicio).toEqual({ $lte: '2026-12-24' });
+    expect(res.status).toHaveBeenCalledWith(409);
   });
 
   it('retorna 400 sem campos obrigatórios', async () => {

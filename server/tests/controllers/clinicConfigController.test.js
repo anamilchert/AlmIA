@@ -4,7 +4,10 @@ jest.mock('../../src/models/ClinicConfig', () => ({
   findOneAndUpdate: jest.fn(),
 }));
 
+jest.mock('../../src/models/Bloqueio', () => ({ find: jest.fn() }));
+
 const ClinicConfig = require('../../src/models/ClinicConfig');
+const Bloqueio = require('../../src/models/Bloqueio');
 const {
   getConfig,
   updateConfig,
@@ -136,6 +139,29 @@ describe('buildContextoParaIA', () => {
     expect(texto).toContain('Convênios aceitos: Amil, Unimed');
     expect(texto).toContain('- Raio-X: Sem preparo');
     expect(texto).toContain('Mensagem fora do horário: Voltamos amanhã.');
+  });
+
+  it('informa à IA os bloqueios da agenda, em ordem', async () => {
+    ClinicConfig.findOne.mockResolvedValue({
+      dadosGerais: { nomeClinica: 'Clínica X' }, horarios: [], convenios: [], mensagensBot: {}, preparoExames: [],
+    });
+    Bloqueio.find.mockResolvedValue([
+      { inicio: '2999-12-20', fim: '2999-12-31', horaInicio: '', horaFim: '', motivo: 'Férias' },
+      { inicio: '2999-06-01', fim: '2999-06-01', horaInicio: '13:00', horaFim: '18:00', motivo: '' },
+    ]);
+    const texto = await buildContextoParaIA('owner-1');
+    expect(Bloqueio.find.mock.calls[0][0].ownerId).toBe('owner-1');
+    expect(texto).toContain(
+      'Agenda bloqueada (sem atendimento): 2999-06-01 das 13:00 às 18:00; 2999-12-20 a 2999-12-31 (Férias)'
+    );
+  });
+
+  it('não menciona bloqueio quando não há nenhum', async () => {
+    ClinicConfig.findOne.mockResolvedValue({
+      dadosGerais: {}, horarios: [], convenios: [], mensagensBot: {}, preparoExames: [],
+    });
+    Bloqueio.find.mockResolvedValue([]);
+    expect(await buildContextoParaIA('owner-1')).not.toContain('Agenda bloqueada');
   });
 
   const configComMedicos = (extra = {}) => ({

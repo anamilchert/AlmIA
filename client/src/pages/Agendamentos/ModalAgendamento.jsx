@@ -5,6 +5,9 @@ import EnderecoFields from '../../Components/EnderecoFields/EnderecoFields';
 import { ENDERECO_VAZIO, enderecoVazio, normalizarEndereco } from '../../utils/endereco';
 import { criarAgendamento } from '../../api/agendamentoApi';
 import { getClinicConfig } from '../../api/clinicConfigApi';
+import {
+  bloqueioDiaInteiro, bloqueioNoHorario, bloqueiosDoDia, ehDiaInteiro, mensagemBloqueio
+} from '../../utils/bloqueios';
 import './ModalAgendamento.css';
 
 function pad(n) {
@@ -129,7 +132,7 @@ function CadastroPaciente({ nomeInicial, onCadastrado, onFechar }) {
   );
 }
 
-export default function ModalAgendamento({ dataInicial, agendamentos, onFechar, onSalvo }) {
+export default function ModalAgendamento({ dataInicial, agendamentos, bloqueios = [], onFechar, onSalvo }) {
   const hoje = chaveDia(new Date());
   const [pacientes, setPacientes] = useState([]);
   const [config, setConfig] = useState({ listaEspecialidades: [], medicos: [] });
@@ -176,7 +179,9 @@ export default function ModalAgendamento({ dataInicial, agendamentos, onFechar, 
 
   const diaSemana = DIAS[new Date(`${data}T12:00:00`).getDay()];
   const janela = (config.horarios ?? []).find((h) => h.dia === diaSemana);
-  const horariosDoDia = gerarHorarios(janela);
+  const diaFechado = bloqueioDiaInteiro(bloqueios, data);
+  const bloqueiosParciais = bloqueiosDoDia(bloqueios, data).filter((b) => !ehDiaInteiro(b));
+  const horariosDoDia = diaFechado ? [] : gerarHorarios(janela);
 
   const ocupados = new Set(
     agendamentos
@@ -186,7 +191,7 @@ export default function ModalAgendamento({ dataInicial, agendamentos, onFechar, 
   );
 
   function indisponivel(h) {
-    return ocupados.has(h) || (data === hoje && h <= horaAgora);
+    return ocupados.has(h) || bloqueioNoHorario(bloqueios, data, h) !== null || (data === hoje && h <= horaAgora);
   }
 
   function mudarData(valor) {
@@ -344,11 +349,18 @@ export default function ModalAgendamento({ dataInicial, agendamentos, onFechar, 
           <div className="mdl-campo">
             <span>Horário</span>
             {horariosDoDia.length === 0 ? (
-              config.horarios && <div className="mdl-dica">A clínica não atende nesse dia.</div>
+              diaFechado ? (
+                <div className="mdl-dica">{mensagemBloqueio(diaFechado)}</div>
+              ) : (
+                config.horarios && <div className="mdl-dica">A clínica não atende nesse dia.</div>
+              )
             ) : (
               <>
                 {renderGrade('Manhã', manha)}
                 {renderGrade('Tarde', tarde)}
+                {bloqueiosParciais.map((b) => (
+                  <div className="mdl-dica" key={b._id || `${b.horaInicio}-${b.horaFim}`}>{mensagemBloqueio(b)}</div>
+                ))}
               </>
             )}
           </div>
