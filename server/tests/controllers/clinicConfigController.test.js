@@ -80,6 +80,45 @@ describe('updateConfig', () => {
     expect(res.status).toHaveBeenCalledWith(200);
   });
 
+  it('salva os bloqueios normalizados e ordenados', async () => {
+    ClinicConfig.findOneAndUpdate.mockResolvedValue({});
+    const res = criarRes();
+    await updateConfig(
+      {
+        ownerId: 'o1',
+        body: {
+          bloqueios: [
+            { inicio: '2027-01-10', fim: '2027-01-12', motivo: '  Congresso ' },
+            { inicio: '2026-12-24' },
+          ],
+        },
+      },
+      res
+    );
+    expect(ClinicConfig.findOneAndUpdate.mock.calls[0][1].$set.bloqueios).toEqual([
+      { inicio: '2026-12-24', fim: '2026-12-24', motivo: '' },
+      { inicio: '2027-01-10', fim: '2027-01-12', motivo: 'Congresso' },
+    ]);
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  it('aceita lista vazia para liberar todos os dias', async () => {
+    ClinicConfig.findOneAndUpdate.mockResolvedValue({});
+    await updateConfig({ ownerId: 'o1', body: { bloqueios: [] } }, criarRes());
+    expect(ClinicConfig.findOneAndUpdate.mock.calls[0][1].$set.bloqueios).toEqual([]);
+  });
+
+  it('recusa bloqueio com data inválida ou invertida', async () => {
+    const res = criarRes();
+    await updateConfig({ ownerId: 'o1', body: { bloqueios: [{ inicio: '2026-12-30', fim: '2026-12-20' }] } }, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(ClinicConfig.findOneAndUpdate).not.toHaveBeenCalled();
+
+    const res2 = criarRes();
+    await updateConfig({ ownerId: 'o1', body: { bloqueios: [{ inicio: 'amanhã' }] } }, res2);
+    expect(res2.status).toHaveBeenCalledWith(400);
+  });
+
   it('aceita todos os blocos de configuração', async () => {
     ClinicConfig.findOneAndUpdate.mockResolvedValue({});
     const body = {
@@ -136,6 +175,31 @@ describe('buildContextoParaIA', () => {
     expect(texto).toContain('Convênios aceitos: Amil, Unimed');
     expect(texto).toContain('- Raio-X: Sem preparo');
     expect(texto).toContain('Mensagem fora do horário: Voltamos amanhã.');
+  });
+
+  it('lista os dias sem atendimento que ainda não passaram', async () => {
+    ClinicConfig.findOne.mockResolvedValue({
+      dadosGerais: { nomeClinica: 'Clínica X' },
+      horarios: [],
+      convenios: [],
+      mensagensBot: {},
+      preparoExames: [],
+      bloqueios: [
+        { inicio: '2020-01-01', fim: '2020-01-10', motivo: 'Antigo' },
+        { inicio: '2999-12-20', fim: '2999-12-31', motivo: 'Férias' },
+        { inicio: '2999-06-01', fim: '2999-06-01', motivo: '' },
+      ],
+    });
+    const texto = await buildContextoParaIA('owner-1');
+    expect(texto).toContain('Dias sem atendimento (agenda fechada): 2999-12-20 a 2999-12-31 (Férias), 2999-06-01');
+    expect(texto).not.toContain('Antigo');
+  });
+
+  it('não menciona dias sem atendimento quando não há bloqueios', async () => {
+    ClinicConfig.findOne.mockResolvedValue({
+      dadosGerais: {}, horarios: [], convenios: [], mensagensBot: {}, preparoExames: [],
+    });
+    expect(await buildContextoParaIA('owner-1')).not.toContain('Dias sem atendimento');
   });
 
   const configComMedicos = (extra = {}) => ({
