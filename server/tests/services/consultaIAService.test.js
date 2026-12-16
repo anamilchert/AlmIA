@@ -78,6 +78,37 @@ describe('transcreverAudio', () => {
     await expect(transcreverAudio({ buffer: Buffer.from('a'), mimetype: 'audio/webm' })).resolves.toBe('');
   });
 
+  it('tenta o whisper-1 quando o modelo de transcrição não existe', async () => {
+    const erroSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockTranscribe
+      .mockRejectedValueOnce(Object.assign(new Error('model not found'), { status: 404 }))
+      .mockResolvedValueOnce({ text: 'ok' });
+    const { transcreverAudio } = carregar();
+
+    await expect(transcreverAudio({ buffer: Buffer.from('a'), mimetype: 'audio/webm' })).resolves.toBe('ok');
+
+    expect(mockTranscribe.mock.calls[0][0].model).toBe('gpt-4o-mini-transcribe');
+    expect(mockTranscribe.mock.calls[1][0].model).toBe('whisper-1');
+    erroSpy.mockRestore();
+  });
+
+  it('não repete a chamada quando o whisper-1 já era o modelo', async () => {
+    process.env.OPENAI_MODEL_TRANSCRICAO = 'whisper-1';
+    mockTranscribe.mockRejectedValue(Object.assign(new Error('nao existe'), { status: 404 }));
+    const { transcreverAudio } = carregar();
+
+    await expect(transcreverAudio({ buffer: Buffer.from('a'), mimetype: 'audio/webm' })).rejects.toThrow('nao existe');
+    expect(mockTranscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('não tenta outro modelo em erros que não são 404', async () => {
+    mockTranscribe.mockRejectedValue(Object.assign(new Error('chave'), { status: 401 }));
+    const { transcreverAudio } = carregar();
+
+    await expect(transcreverAudio({ buffer: Buffer.from('a'), mimetype: 'audio/webm' })).rejects.toThrow('chave');
+    expect(mockTranscribe).toHaveBeenCalledTimes(1);
+  });
+
   it('propaga o erro da OpenAI', async () => {
     mockTranscribe.mockRejectedValue(new Error('fora do ar'));
     const { transcreverAudio } = carregar();
