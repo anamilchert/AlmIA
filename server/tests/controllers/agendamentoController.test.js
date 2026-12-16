@@ -7,6 +7,7 @@ jest.mock('../../src/models/Agendamento', () => ({
 }));
 
 jest.mock('../../src/models/Paciente', () => ({ findOne: jest.fn(), create: jest.fn() }));
+jest.mock('../../src/models/ClinicConfig', () => ({ findOne: jest.fn() }));
 jest.mock('../../src/controllers/pacienteController', () => ({ buscarPacientePorTelefone: jest.fn() }));
 jest.mock('../../src/services/finalizarAgendamentos', () => ({
   finalizarAgendamentosVencidos: jest.fn(),
@@ -15,6 +16,7 @@ const { finalizarAgendamentosVencidos } = require('../../src/services/finalizarA
 
 const Agendamento = require('../../src/models/Agendamento');
 const Paciente = require('../../src/models/Paciente');
+const ClinicConfig = require('../../src/models/ClinicConfig');
 const { buscarPacientePorTelefone } = require('../../src/controllers/pacienteController');
 const {
   listarAgendamentos, criarAgendamento, atualizarStatus, removerAgendamento, obterPacienteDoAgendamento
@@ -76,6 +78,42 @@ describe('criarAgendamento', () => {
     const res = criarRes();
     await criarAgendamento(
       { body: { nome: 'Ana', especialidade: 'Ortopedia', data: '2026-11-24T10:00' } },
+      res
+    );
+    expect(res.status).toHaveBeenCalledWith(201);
+  });
+
+  it('recusa data dentro de um período bloqueado', async () => {
+    ClinicConfig.findOne.mockResolvedValue({
+      bloqueios: [{ inicio: '2026-12-20', fim: '2027-01-05', motivo: 'Férias' }],
+    });
+    const res = criarRes();
+    await criarAgendamento(
+      { ownerId: 'o1', body: { nome: 'Ana', especialidade: 'Ortopedia', data: '2026-12-24T13:00:00.000Z' } },
+      res
+    );
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith({ erro: 'A clínica não atende nesse dia (Férias).' });
+    expect(Agendamento.create).not.toHaveBeenCalled();
+  });
+
+  it('usa o dia local de São Paulo para checar o bloqueio', async () => {
+    ClinicConfig.findOne.mockResolvedValue({ bloqueios: [{ inicio: '2026-12-24', fim: '2026-12-24', motivo: '' }] });
+    const res = criarRes();
+    await criarAgendamento(
+      { ownerId: 'o1', body: { nome: 'Ana', especialidade: 'Ortopedia', data: '2026-12-25T01:30:00.000Z' } },
+      res
+    );
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith({ erro: 'A clínica não atende nesse dia.' });
+  });
+
+  it('aceita data fora dos bloqueios', async () => {
+    ClinicConfig.findOne.mockResolvedValue({ bloqueios: [{ inicio: '2026-12-20', fim: '2026-12-22' }] });
+    Agendamento.create.mockResolvedValue({ _id: '1' });
+    const res = criarRes();
+    await criarAgendamento(
+      { ownerId: 'o1', body: { nome: 'Ana', especialidade: 'Ortopedia', data: '2026-12-23T13:00:00.000Z' } },
       res
     );
     expect(res.status).toHaveBeenCalledWith(201);
