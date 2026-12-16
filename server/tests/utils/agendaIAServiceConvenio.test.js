@@ -177,3 +177,31 @@ describe('agendar — tipo de atendimento', () => {
     expect(Agendamento.create.mock.calls[0][0]).toMatchObject({ tipoAtendimento: '' });
   });
 });
+describe('bloqueio de agenda', () => {
+  const bloqueado = () =>
+    config({ bloqueios: [{ inicio: '2026-11-16', fim: '2026-11-20', motivo: 'Férias coletivas' }] });
+
+  it('horariosLivres informa que a clínica não atende no período bloqueado', async () => {
+    ClinicConfig.findOne.mockResolvedValue(bloqueado());
+    await expect(horariosLivres(OWNER, { data: TER })).resolves.toEqual({
+      erro: 'A clínica não atende nesse dia (Férias coletivas).',
+    });
+  });
+
+  it('agendar recusa o dia bloqueado', async () => {
+    ClinicConfig.findOne.mockResolvedValue(bloqueado());
+    await expect(agendar(OWNER, contato, params)).resolves.toEqual({
+      erro: 'A clínica não atende nesse dia (Férias coletivas).',
+    });
+    expect(Agendamento.create).not.toHaveBeenCalled();
+  });
+
+  it('libera o dia seguinte ao fim do bloqueio', async () => {
+    ClinicConfig.findOne.mockResolvedValue(
+      config({ bloqueios: [{ inicio: '2026-11-10', fim: '2026-11-16', motivo: '' }] })
+    );
+    const r = await horariosLivres(OWNER, { data: TER });
+    expect(r.erro).toBeUndefined();
+    expect(r.horarios.length).toBeGreaterThan(0);
+  });
+});
