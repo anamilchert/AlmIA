@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import Agendamentos from '../../src/pages/Agendamentos/Agendamentos';
 import { listarAgendamentos, obterPacienteDoAgendamento } from '../../src/api/agendamentoApi';
 import { getClinicConfig } from '../../src/api/clinicConfigApi';
+import { listarPacientes } from '../../src/api/pacienteApi';
 import { useAuth } from '../../src/context/AuthContext';
 
 vi.mock('../../src/api/agendamentoApi', () => ({
@@ -142,5 +143,60 @@ describe('Agendamentos — atender', () => {
 
     expect(await screen.findByText('Erro ao abrir o paciente')).toBeInTheDocument();
     expect(screen.queryByText(/Paciente aberto/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Agendamentos — dias bloqueados', () => {
+  const bloqueios = [{ inicio: '2026-12-16', fim: '2026-12-18', motivo: 'Férias' }];
+
+  it('marca no calendário os dias do período bloqueado', async () => {
+    getClinicConfig.mockResolvedValue({ horarios: [], bloqueios });
+    renderizar();
+    await screen.findByText('Ana Souza');
+
+    await vi.waitFor(() => {
+      expect(screen.getByRole('button', { name: /^17/ })).toHaveClass('bloqueado');
+    });
+    expect(screen.getByRole('button', { name: /^16/ })).toHaveAttribute('title', 'Agenda fechada: Férias');
+    expect(screen.getByRole('button', { name: /^18/ })).toHaveClass('bloqueado');
+    expect(screen.getByRole('button', { name: /^19/ })).not.toHaveClass('bloqueado');
+    expect(screen.getByRole('button', { name: /^15/ })).not.toHaveClass('bloqueado');
+  });
+
+  it('avisa que a agenda está fechada no dia selecionado, com o motivo', async () => {
+    getClinicConfig.mockResolvedValue({ horarios: [], bloqueios });
+    renderizar();
+
+    const aviso = await screen.findByRole('status');
+    expect(aviso).toHaveTextContent('Agenda fechada de 16/12/2026 a 18/12/2026');
+    expect(aviso).toHaveTextContent('Férias');
+  });
+
+  it('usa "neste dia" quando o bloqueio é de um dia só', async () => {
+    getClinicConfig.mockResolvedValue({
+      horarios: [], bloqueios: [{ inicio: '2026-12-16', fim: '2026-12-16', motivo: '' }],
+    });
+    renderizar();
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Agenda fechada neste dia');
+  });
+
+  it('não mostra aviso quando o dia está liberado', async () => {
+    getClinicConfig.mockResolvedValue({ horarios: [], bloqueios: [{ inicio: '2026-12-20', fim: '2026-12-22' }] });
+    renderizar();
+    await screen.findByText('Ana Souza');
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('o modal de novo agendamento explica que o dia está fechado', async () => {
+    listarPacientes.mockResolvedValue([]);
+    getClinicConfig.mockResolvedValue({ horarios: [], bloqueios });
+    renderizar();
+    await screen.findByText('Ana Souza');
+
+    await userEvent.click(screen.getByRole('button', { name: /Novo agendamento/ }));
+
+    expect(await screen.findByText('A clínica não atende nesse dia (Férias).')).toBeInTheDocument();
   });
 });
