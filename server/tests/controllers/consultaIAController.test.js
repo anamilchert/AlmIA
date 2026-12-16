@@ -74,6 +74,15 @@ describe('transcrever', () => {
     expect(erroSpy.mock.calls[0][1]).toBe(`status=- code=- ${texto} causa=ENOTFOUND getaddrinfo ENOTFOUND api.openai.com`);
   });
 
+  it('registra a cadeia inteira de causas de um fetch failed', async () => {
+    const fundo = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+    const meio = Object.assign(new TypeError('fetch failed'), { cause: fundo });
+    transcreverAudio.mockRejectedValue(Object.assign(new Error('Connection error.'), { cause: meio }));
+    const res = criarRes();
+    await transcrever({ file: arquivo() }, res);
+    expect(erroSpy.mock.calls[0][1]).toBe('status=- code=- Connection error. causa=TypeError fetch failed <- ECONNRESET read ECONNRESET');
+  });
+
   it('retorna 502 sem vazar o texto do erro quando a IA falha', async () => {
     transcreverAudio.mockRejectedValue(new Error('chave inválida sk-123'));
     const res = criarRes();
