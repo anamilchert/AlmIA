@@ -9,3 +9,12 @@
 @media (max-width: 640px) {
   .ate-tipos { flex-direction: column; }
 }
+
+.cid-busca { position: relative; }
+.cid-lista { max-height: 260px; overflow-y: auto; }
+.cid-cabecalho { padding: 8px 12px 4px; font-size: 11px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--gray-400); }
+.cid-opcao { display: flex; align-items: baseline; gap: 10px; text-align: left; }
+.cid-opcao strong { min-width: 54px; color: var(--blue-600); }
+.cid-opcao span { color: var(--gray-600); font-size: 13px; }
+.cid-opcao.ativa { background: var(--blue-50); }
+.cid-escolhido { align-items: center; justify-content: space-between; gap: 10px; }
