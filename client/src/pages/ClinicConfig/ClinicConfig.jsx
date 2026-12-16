@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import {
   Building2, Clock, IdCard, FileText, MessageCircle,
-  Save, Plus, X, Trash2, CheckCircle2, Stethoscope, Copy,
+  Save, Plus, X, Trash2, CheckCircle2, Stethoscope, Copy, CalendarOff,
 } from 'lucide-react';
 import { getClinicConfig, saveClinicConfig } from '../../api/clinicConfigApi';
+import { formatarPeriodo } from '../../utils/bloqueios';
 import './ClinicConfig.css';
 
 const SECOES = [
@@ -36,6 +37,8 @@ export default function ClinicConfig() {
   const [secaoAtiva, setSecaoAtiva] = useState('dados');
   const [config, setConfig] = useState(null);
   const [novoConvenio, setNovoConvenio] = useState('');
+  const [novoBloqueio, setNovoBloqueio] = useState({ inicio: '', fim: '', motivo: '' });
+  const [erroBloqueio, setErroBloqueio] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [statusSalvo, setStatusSalvo] = useState(false);
@@ -138,6 +141,27 @@ export default function ClinicConfig() {
       return { ...prev, convenios: [...prev.convenios, valor] };
     });
     setNovoConvenio('');
+  }
+
+  function adicionarBloqueio() {
+    const inicio = novoBloqueio.inicio;
+    const fim = novoBloqueio.fim || inicio;
+    if (!inicio) return setErroBloqueio('Escolha a data inicial.');
+    if (fim < inicio) return setErroBloqueio('A data final não pode ser antes da inicial.');
+    setErroBloqueio('');
+    setConfig((prev) => ({
+      ...prev,
+      bloqueios: [...(prev.bloqueios ?? []), { inicio, fim, motivo: novoBloqueio.motivo.trim() }]
+        .sort((a, b) => a.inicio.localeCompare(b.inicio)),
+    }));
+    setNovoBloqueio({ inicio: '', fim: '', motivo: '' });
+  }
+
+  function removerBloqueio(index) {
+    setConfig((prev) => ({
+      ...prev,
+      bloqueios: (prev.bloqueios ?? []).filter((_, i) => i !== index),
+    }));
   }
 
   function removerConvenio(index) {
@@ -441,6 +465,80 @@ export default function ClinicConfig() {
                     <Copy size={15} strokeWidth={2} />
                     Copiar segunda para os dias úteis
                   </button>
+                </div>
+              </section>
+            )}
+
+            {secaoAtiva === 'horarios' && (
+              <section className="cfg-card">
+                <header className="cfg-card-header">
+                  <div className="cfg-card-title">Dias sem atendimento</div>
+                  <div className="cfg-card-sub">
+                    Férias, feriados ou qualquer dia em que a agenda fica fechada. Nesses dias ninguém consegue agendar, nem o bot
+                  </div>
+                </header>
+                <div className="cfg-card-body">
+                  <div className="bloqueio-form">
+                    <label className="bloqueio-campo">
+                      <span>De</span>
+                      <input
+                        type="date"
+                        aria-label="Bloquear a partir de"
+                        value={novoBloqueio.inicio}
+                        onChange={(e) => setNovoBloqueio((p) => ({ ...p, inicio: e.target.value }))}
+                      />
+                    </label>
+                    <label className="bloqueio-campo">
+                      <span>Até</span>
+                      <input
+                        type="date"
+                        aria-label="Bloquear até"
+                        value={novoBloqueio.fim}
+                        min={novoBloqueio.inicio || undefined}
+                        onChange={(e) => setNovoBloqueio((p) => ({ ...p, fim: e.target.value }))}
+                      />
+                    </label>
+                    <label className="bloqueio-campo bloqueio-motivo">
+                      <span>Motivo (opcional)</span>
+                      <input
+                        type="text"
+                        aria-label="Motivo do bloqueio"
+                        maxLength={120}
+                        placeholder="Ex.: Férias, feriado, congresso"
+                        value={novoBloqueio.motivo}
+                        onChange={(e) => setNovoBloqueio((p) => ({ ...p, motivo: e.target.value }))}
+                      />
+                    </label>
+                    <button className="btn" onClick={adicionarBloqueio}>
+                      <Plus size={15} strokeWidth={2} />
+                      Bloquear
+                    </button>
+                  </div>
+                  {erroBloqueio && <div className="dia-erro">{erroBloqueio}</div>}
+
+                  {(config.bloqueios ?? []).length === 0 ? (
+                    <p className="bloqueio-vazio">Nenhum dia bloqueado.</p>
+                  ) : (
+                    <ul className="bloqueio-lista">
+                      {config.bloqueios.map((b, i) => (
+                        <li className="bloqueio-item" key={`${b.inicio}-${b.fim}-${i}`}>
+                          <CalendarOff size={15} strokeWidth={2} />
+                          <span className="bloqueio-periodo">{formatarPeriodo(b)}</span>
+                          {b.motivo && <span className="bloqueio-texto">{b.motivo}</span>}
+                          <button
+                            className="btn-rm"
+                            onClick={() => removerBloqueio(i)}
+                            aria-label={`Remover bloqueio de ${formatarPeriodo(b)}`}
+                          >
+                            <X size={13} strokeWidth={2} />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="bloqueio-aviso">
+                    Consultas já marcadas nesses dias não são canceladas. Clique em Salvar para aplicar.
+                  </p>
                 </div>
               </section>
             )}
